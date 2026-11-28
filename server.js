@@ -2094,8 +2094,10 @@ async function loadFullSystemConfigFromSupabase(url, anonKey) {
   try {
     const { data: backupEvo } = await client.from("cerebro_ia_aprendizajes").select("winning_pitch").eq("insight_id", "__system_evolution_config_backup__").maybeSingle();
     if (backupEvo?.winning_pitch) {
+      const parsed = JSON.parse(backupEvo.winning_pitch);
       return {
-        evolution_config: JSON.parse(backupEvo.winning_pitch)
+        global_ai_active: typeof parsed.globalAiActive === "boolean" ? parsed.globalAiActive : void 0,
+        evolution_config: parsed
       };
     }
   } catch {
@@ -2189,7 +2191,8 @@ async function autoSyncConfigToSupabase(config) {
             apiKey: config.evolution.apiKey && !isMaskedSecret(config.evolution.apiKey) ? config.evolution.apiKey : void 0,
             teamPhone: config.evolution.teamPhone,
             adminPhone: config.evolution.adminPhone,
-            connected: config.evolution.connected
+            connected: config.evolution.connected,
+            globalAiActive: config.globalAiActive
           }),
           counter_objection: "Sincronizaci\xF3n centralizada de conexi\xF3n WhatsApp Evolution API en nube",
           success_rate: 100,
@@ -9140,7 +9143,20 @@ app.post("/api/holidays/overrides", async (req, res) => {
 });
 app.post("/api/config", requireSessionRole(["super_admin", "dueno", "empleado"], false), async (req, res) => {
   const { globalAiActive, aiProvider, odoo, evolution, supabase, holidayOverrides } = req.body;
-  if (globalAiActive !== void 0) appConfig.globalAiActive = Boolean(globalAiActive);
+  if (globalAiActive !== void 0) {
+    appConfig.globalAiActive = Boolean(globalAiActive);
+    if (!appConfig.globalAiActive) {
+      const beforeLen = persistentJobQueue.length;
+      persistentJobQueue = persistentJobQueue.filter((j) => j.status === "COMPLETED" || j.status === "DEAD_LETTER");
+      if (persistentJobQueue.length !== beforeLen) {
+        savePersistentJobQueue();
+      }
+      inFlightBotKeys.clear();
+      console.log("\u23F8\uFE0F [Global AI Toggle]: IA Global PAUSADA \u2014 cola de respuestas autom\xE1ticas limpiada.");
+    } else {
+      console.log("\u25B6\uFE0F [Global AI Toggle]: IA Global ACTIVADA.");
+    }
+  }
   if (aiProvider) {
     const existingOpenAiKey = appConfig.aiProvider?.openaiApiKey || "";
     const incomingOpenAiKey = typeof aiProvider.openaiApiKey === "string" ? aiProvider.openaiApiKey.trim() : "";
@@ -9224,7 +9240,16 @@ app.post("/api/config", requireSessionRole(["super_admin", "dueno", "empleado"],
   }
   savePersistedConfig();
   if (appConfig.supabase?.autoSync !== false) {
-    autoSyncConfigToSupabase(appConfig).then(() => recordSupabaseSyncState("config", "global", true)).catch((e) => recordSupabaseSyncState("config", "global", false, e?.message));
+    if (globalAiActive !== void 0) {
+      try {
+        await autoSyncConfigToSupabase(appConfig);
+        recordSupabaseSyncState("config", "global", true);
+      } catch (e) {
+        recordSupabaseSyncState("config", "global", false, e?.message);
+      }
+    } else {
+      autoSyncConfigToSupabase(appConfig).then(() => recordSupabaseSyncState("config", "global", true)).catch((e) => recordSupabaseSyncState("config", "global", false, e?.message));
+    }
   }
   broadcastEvent("config_updated", appConfig);
   res.json({ success: true, config: getPublicMaskedConfig(appConfig) });
@@ -10265,7 +10290,7 @@ app.get("/api/messages", async (req, res) => {
     res.json({ success: false, message: err.message, messages: [] });
   }
 });
-app.post("/api/conversations/:sessionId/toggle-ai", (req, res) => {
+app.post("/api/conversations/:sessionId/toggle-ai", async (req, res) => {
   const { sessionId } = req.params;
   const conv = findConversationByAnyId(sessionId);
   if (!conv) {
@@ -10295,7 +10320,7 @@ app.post("/api/conversations/:sessionId/toggle-ai", (req, res) => {
   const lead = customers.find((c) => c.phone === conv.customerPhone || c.lidJid === conv.sessionId);
   if (lead) lead.aiEnabled = conv.aiEnabled;
   savePersistedConversations();
-  syncChatAiEnabledToSupabase(
+  await syncChatAiEnabledToSupabase(
     conv.customerPhone,
     conv.sessionId,
     conv.customerName,
@@ -12007,6 +12032,23 @@ async function triggerSalesBotReplyForConversation(conv, triggerSource, correlat
     return { success: false, skipped: true, error: initialSkip.reason, correlationId: effCorrelationId };
   }
   if (triggerSource !== "manual_crm_trigger" && appConfig.supabase?.url) {
+    try {
+      const remoteCfg = await loadFullSystemConfigFromSupabase(appConfig.supabase.url, appConfig.supabase.anonKey);
+      if (remoteCfg && remoteCfg.global_ai_active === false) {
+        if (appConfig.globalAiActive !== false) {
+          appConfig.globalAiActive = false;
+          savePersistedConfig();
+        }
+        console.log(`\u23F8\uFE0F [Global AI Guard]: IA Global pausada en Supabase. Respuesta autom\xE1tica bloqueada para ${conv.customerName}.`);
+        return {
+          success: false,
+          skipped: true,
+          error: "IA Global pausada (sincronizado desde Supabase)",
+          correlationId: effCorrelationId
+        };
+      }
+    } catch {
+    }
     const preContactKeys = getConversationContactKeys(conv);
     const pausedRemotely = await isChatAiPausedInSupabase(preContactKeys, appConfig.supabase.url, appConfig.supabase.anonKey);
     if (pausedRemotely) {

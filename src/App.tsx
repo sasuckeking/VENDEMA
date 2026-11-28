@@ -740,10 +740,11 @@ export default function App() {
   // Handlers
   const handleToggleGlobalAi = async () => {
     const nextState = !config.globalAiActive;
+    lastConfigSaveRef.current = Date.now();
     setConfig(prev => ({ ...prev, globalAiActive: nextState }));
     try {
       const token = localStorage.getItem('vendema_auth_token');
-      await fetch('/api/config', {
+      const res = await fetch('/api/config', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -751,6 +752,13 @@ export default function App() {
         },
         body: JSON.stringify({ globalAiActive: nextState }),
       });
+      if (res.ok) {
+        const data = await res.json();
+        lastConfigSaveRef.current = Date.now();
+        if (data?.config) {
+          setConfig(prev => ({ ...prev, globalAiActive: Boolean(data.config.globalAiActive) }));
+        }
+      }
     } catch (err) {
       console.error(err);
     }

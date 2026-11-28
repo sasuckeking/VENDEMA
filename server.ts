@@ -8526,7 +8526,21 @@ app.post('/api/holidays/overrides', async (req, res) => {
 
 app.post('/api/config', requireSessionRole(['super_admin', 'dueno', 'empleado'], false), async (req, res) => {
   const { globalAiActive, aiProvider, odoo, evolution, supabase, holidayOverrides } = req.body;
-  if (globalAiActive !== undefined) appConfig.globalAiActive = Boolean(globalAiActive);
+  if (globalAiActive !== undefined) {
+    appConfig.globalAiActive = Boolean(globalAiActive);
+    if (!appConfig.globalAiActive) {
+      // Purge pending/in-flight bot reply jobs immediately when Global AI is paused
+      const beforeLen = persistentJobQueue.length;
+      persistentJobQueue = persistentJobQueue.filter(j => j.status === 'COMPLETED' || j.status === 'DEAD_LETTER');
+      if (persistentJobQueue.length !== beforeLen) {
+        savePersistentJobQueue();
+      }
+      inFlightBotKeys.clear();
+      console.log('⏸️ [Global AI Toggle]: IA Global PAUSADA — cola de respuestas automáticas limpiada.');
+    } else {
+      console.log('▶️ [Global AI Toggle]: IA Global ACTIVADA.');
+    }
+  }
   if (aiProvider) {
     const existingOpenAiKey = appConfig.aiProvider?.openaiApiKey || '';
     const incomingOpenAiKey = typeof aiProvider.openaiApiKey === 'string' ? aiProvider.openaiApiKey.trim() : '';
@@ -8616,9 +8630,18 @@ app.post('/api/config', requireSessionRole(['super_admin', 'dueno', 'empleado'],
 
   savePersistedConfig();
   if (appConfig.supabase?.autoSync !== false) {
-    autoSyncConfigToSupabase(appConfig)
-      .then(() => recordSupabaseSyncState('config', 'global', true))
-      .catch(e => recordSupabaseSyncState('config', 'global', false, e?.message));
+    if (globalAiActive !== undefined) {
+      try {
+        await autoSyncConfigToSupabase(appConfig);
+        recordSupabaseSyncState('config', 'global', true);
+      } catch (e: any) {
+        recordSupabaseSyncState('config', 'global', false, e?.message);
+      }
+    } else {
+      autoSyncConfigToSupabase(appConfig)
+        .then(() => recordSupabaseSyncState('config', 'global', true))
+        .catch(e => recordSupabaseSyncState('config', 'global', false, e?.message));
+    }
   }
   broadcastEvent('config_updated', appConfig);
   res.json({ success: true, config: getPublicMaskedConfig(appConfig) });
@@ -9859,7 +9882,7 @@ app.get('/api/messages', async (req, res) => {
 });
 
 // Toggle AI on/off for a single chat (Human Takeover)
-app.post('/api/conversations/:sessionId/toggle-ai', (req, res) => {
+app.post('/api/conversations/:sessionId/toggle-ai', async (req, res) => {
   const { sessionId } = req.params;
   const conv = findConversationByAnyId(sessionId);
   if (!conv) {
@@ -9894,7 +9917,7 @@ app.post('/api/conversations/:sessionId/toggle-ai', (req, res) => {
   if (lead) lead.aiEnabled = conv.aiEnabled;
 
   savePersistedConversations();
-  syncChatAiEnabledToSupabase(
+  await syncChatAiEnabledToSupabase(
     conv.customerPhone,
     conv.sessionId,
     conv.customerName,
@@ -12058,8 +12081,26 @@ async function triggerSalesBotReplyForConversation(
     return { success: false, skipped: true, error: initialSkip.reason, correlationId: effCorrelationId };
   }
 
-  // Cross-server Human Takeover Guard: verify in Supabase if another PC/server paused AI for this contact
+  // Cross-server Global AI & Human Takeover Guard: verify in Supabase if another PC/server paused Global AI or this contact
   if (triggerSource !== 'manual_crm_trigger' && appConfig.supabase?.url) {
+    try {
+      const remoteCfg = await loadFullSystemConfigFromSupabase(appConfig.supabase.url, appConfig.supabase.anonKey);
+      if (remoteCfg && remoteCfg.global_ai_active === false) {
+        if (appConfig.globalAiActive !== false) {
+          appConfig.globalAiActive = false;
+          savePersistedConfig();
+        }
+        console.log(`⏸️ [Global AI Guard]: IA Global pausada en Supabase. Respuesta automática bloqueada para ${conv.customerName}.`);
+        return {
+          success: false,
+          skipped: true,
+          error: 'IA Global pausada (sincronizado desde Supabase)',
+          correlationId: effCorrelationId,
+        };
+      }
+    } catch {
+      // ignore transient error
+    }
     const preContactKeys = getConversationContactKeys(conv);
     const pausedRemotely = await isChatAiPausedInSupabase(preContactKeys, appConfig.supabase.url, appConfig.supabase.anonKey);
     if (pausedRemotely) {

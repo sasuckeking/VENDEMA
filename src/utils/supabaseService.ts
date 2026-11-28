@@ -929,8 +929,10 @@ export async function loadFullSystemConfigFromSupabase(
       .eq('insight_id', '__system_evolution_config_backup__')
       .maybeSingle();
     if (backupEvo?.winning_pitch) {
+      const parsed = JSON.parse(backupEvo.winning_pitch);
       return {
-        evolution_config: JSON.parse(backupEvo.winning_pitch),
+        global_ai_active: typeof parsed.globalAiActive === 'boolean' ? parsed.globalAiActive : undefined,
+        evolution_config: parsed,
       };
     }
   } catch {}
@@ -1115,6 +1117,7 @@ export async function autoSyncConfigToSupabase(config: AppConfig): Promise<void>
               teamPhone: config.evolution.teamPhone,
               adminPhone: config.evolution.adminPhone,
               connected: config.evolution.connected,
+              globalAiActive: config.globalAiActive,
             }),
             counter_objection: 'Sincronización centralizada de conexión WhatsApp Evolution API en nube',
             success_rate: 100,
