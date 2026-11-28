@@ -4401,11 +4401,17 @@ async function syncEvolutionChats(forceWide = false): Promise<Conversation[]> {
       headers: { apikey: appConfig.evolution.apiKey },
       signal: AbortSignal.timeout(4000),
     }).catch(() => null);
-    const stateData = stateRes && stateRes.ok ? await stateRes.json().catch(() => null) : null;
-    const currentState = stateData?.instance?.state || stateData?.state || 'close';
+    if (!stateRes || !stateRes.ok) {
+      // Transient 502/504 or timeout from Evolution API proxy — never treat as a WhatsApp logout
+      return conversations;
+    }
+    const stateData = await stateRes.json().catch(() => null);
+    const currentState = stateData?.instance?.state || stateData?.state || 'unknown';
 
     if (currentState !== 'open') {
-      clearAllChatsOnWhatsAppDisconnect(currentState, currentState === 'close' || currentState === 'logged_out');
+      if (currentState === 'close' || currentState === 'logged_out') {
+        clearAllChatsOnWhatsAppDisconnect(currentState, false);
+      }
       return conversations;
     }
 
@@ -9601,46 +9607,45 @@ app.post('/api/evolution/logout', async (req, res) => {
     evolutionQrCache.generatedAt = 0;
     clearAllChatsOnWhatsAppDisconnect('close', true);
 
-    const logoutRes = await fetch(`${baseUrl}/instance/logout/${instance}`, {
+    await fetch(`${baseUrl}/instance/logout/${instance}`, {
       method: 'DELETE',
       headers: { apikey: apiKey },
       signal: AbortSignal.timeout(6000),
     }).catch(() => null);
 
-    // Only delete and recreate the instance if logout failed, and always enable syncFullHistory: true
-    if (!logoutRes || !logoutRes.ok) {
-      await fetch(`${baseUrl}/instance/delete/${instance}`, {
-        method: 'DELETE',
-        headers: { apikey: apiKey },
-        signal: AbortSignal.timeout(6000),
-      }).catch(() => null);
-      await new Promise(r => setTimeout(r, 2000));
-      const createRes = await fetch(`${baseUrl}/instance/create`, {
-        method: 'POST',
-        headers: { apikey: apiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          instanceName: instance,
-          token: apiKey,
-          integration: 'WHATSAPP-BAILEYS',
-          qrcode: true,
-          syncFullHistory: true,
-          groupsIgnore: true,
-        }),
-        signal: AbortSignal.timeout(8000),
-      }).catch(() => null);
-      if (createRes && createRes.ok) {
-        const createData = await createRes.json().catch(() => ({}));
-        const createdQr = createData?.qrcode?.base64 || createData?.base64 || null;
-        const createdPairing = createData?.qrcode?.pairingCode || createData?.pairingCode || null;
-        if (createdQr) {
-          evolutionQrCache.qrBase64 = createdQr;
-          evolutionQrCache.pairingCode = createdPairing;
-          evolutionQrCache.generatedAt = Date.now();
-          lastEvolutionConnectCallAt = Date.now();
-        }
+    // Always delete and recreate the instance on logout so zombie makeWASocket/ev.buffer closures in Evolution API v2.3.7 RAM are completely destroyed.
+    // CRITICAL: Keep syncFullHistory: false because syncFullHistory: true in Evolution API v2.3.7 freezes Baileys ev.buffer() on container reconnects (historical chats are already hydrated from Supabase).
+    await fetch(`${baseUrl}/instance/delete/${instance}`, {
+      method: 'DELETE',
+      headers: { apikey: apiKey },
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+    await new Promise(r => setTimeout(r, 1500));
+    const createRes = await fetch(`${baseUrl}/instance/create`, {
+      method: 'POST',
+      headers: { apikey: apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        instanceName: instance,
+        token: apiKey,
+        integration: 'WHATSAPP-BAILEYS',
+        qrcode: true,
+        syncFullHistory: false,
+        groupsIgnore: true,
+      }),
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    if (createRes && createRes.ok) {
+      const createData = await createRes.json().catch(() => ({}));
+      const createdQr = createData?.qrcode?.base64 || createData?.base64 || null;
+      const createdPairing = createData?.qrcode?.pairingCode || createData?.pairingCode || null;
+      if (createdQr) {
+        evolutionQrCache.qrBase64 = createdQr;
+        evolutionQrCache.pairingCode = createdPairing;
+        evolutionQrCache.generatedAt = Date.now();
+        lastEvolutionConnectCallAt = Date.now();
       }
-      ensureEvolutionWebhookRegistered().catch(() => {});
     }
+    ensureEvolutionWebhookRegistered().catch(() => {});
 
     if (!evolutionQrCache.qrBase64) {
       await new Promise(r => setTimeout(r, 1500));
@@ -9682,13 +9687,14 @@ app.post('/api/evolution/restart', async (req, res) => {
   try {
     ensureEvolutionWebhookRegistered().catch(() => {});
 
-    // Check if already open — in Evolution API v2.3.7 calling restart on an open socket spawns a duplicate socket!
+    // Check if already open or linked — in Evolution API v2.3.7 calling restart/connect on an open/linked socket spawns a duplicate socket!
     const stateRes = await fetch(`${baseUrl}/instance/connectionState/${instance}`, {
       headers: { apikey: apiKey },
       signal: AbortSignal.timeout(4000),
     }).catch(() => null);
     const stateData = stateRes && stateRes.ok ? await stateRes.json().catch(() => null) : null;
-    if ((stateData?.instance?.state || stateData?.state) === 'open') {
+    const liveState = stateData?.instance?.state || stateData?.state || 'unknown';
+    if (liveState === 'open' || Boolean(evolutionQrCache.ownerJid)) {
       lastEvolutionChatsSync = 0;
       await syncEvolutionChats(true).catch(() => {});
       return res.json({
