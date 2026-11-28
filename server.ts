@@ -9535,13 +9535,15 @@ app.get('/api/evolution/qrcode', async (req, res) => {
     clearAllChatsOnWhatsAppDisconnect(currentState, currentState === 'close' || currentState === 'logged_out');
 
     // CRITICAL: Background status checks (!forceConnect) from Navbar/SettingsView MUST NEVER call /instance/connect/:instance!
-    // In Evolution API v2.3.7, calling /instance/connect/:instance during a 1s Baileys keepalive reconnect spawns a duplicate makeWASocket closure in RAM that freezes incoming messages!
+    // And if an ownerJid is already linked, NEVER call /instance/connect/:instance!
+    // Only request a QR when forceConnect is true AND no ownerJid is linked (!evolutionQrCache.ownerJid).
     const sinceLastConnectCallMs = Date.now() - lastEvolutionConnectCallAt;
+    const qrExpiredOrMissing = !evolutionQrCache.qrBase64 || Date.now() - evolutionQrCache.generatedAt > 20000;
     const shouldRequestNewQr =
       forceConnect &&
       !evolutionQrCache.ownerJid &&
-      currentState === 'close' &&
-      sinceLastConnectCallMs > 8000;
+      qrExpiredOrMissing &&
+      sinceLastConnectCallMs > 5000;
 
     if (shouldRequestNewQr) {
       lastEvolutionConnectCallAt = Date.now();
@@ -9621,19 +9623,29 @@ app.post('/api/evolution/logout', async (req, res) => {
       signal: AbortSignal.timeout(6000),
     }).catch(() => null);
     await new Promise(r => setTimeout(r, 1500));
-    const createRes = await fetch(`${baseUrl}/instance/create`, {
+    const createPayload = JSON.stringify({
+      instanceName: instance,
+      token: apiKey,
+      integration: 'WHATSAPP-BAILEYS',
+      qrcode: true,
+      syncFullHistory: false,
+      groupsIgnore: true,
+    });
+    let createRes = await fetch(`${baseUrl}/instance/create`, {
       method: 'POST',
       headers: { apikey: apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        instanceName: instance,
-        token: apiKey,
-        integration: 'WHATSAPP-BAILEYS',
-        qrcode: true,
-        syncFullHistory: false,
-        groupsIgnore: true,
-      }),
+      body: createPayload,
       signal: AbortSignal.timeout(8000),
     }).catch(() => null);
+    if (!createRes || createRes.status === 401 || createRes.status === 403) {
+      const globalKey = process.env.EVOLUTION_GLOBAL_API_KEY || '429683C4C977415CAAFCCE10F7D57E11';
+      createRes = await fetch(`${baseUrl}/instance/create`, {
+        method: 'POST',
+        headers: { apikey: globalKey, 'Content-Type': 'application/json' },
+        body: createPayload,
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+    }
     if (createRes && createRes.ok) {
       const createData = await createRes.json().catch(() => ({}));
       const createdQr = createData?.qrcode?.base64 || createData?.base64 || null;

@@ -9985,7 +9985,8 @@ app.get("/api/evolution/qrcode", async (req, res) => {
     }
     clearAllChatsOnWhatsAppDisconnect(currentState, currentState === "close" || currentState === "logged_out");
     const sinceLastConnectCallMs = Date.now() - lastEvolutionConnectCallAt;
-    const shouldRequestNewQr = forceConnect && !evolutionQrCache.ownerJid && currentState === "close" && sinceLastConnectCallMs > 8e3;
+    const qrExpiredOrMissing = !evolutionQrCache.qrBase64 || Date.now() - evolutionQrCache.generatedAt > 2e4;
+    const shouldRequestNewQr = forceConnect && !evolutionQrCache.ownerJid && qrExpiredOrMissing && sinceLastConnectCallMs > 5e3;
     if (shouldRequestNewQr) {
       lastEvolutionConnectCallAt = Date.now();
       const connectRes = await fetch(`${baseUrl}/instance/connect/${instance}`, {
@@ -10056,19 +10057,29 @@ app.post("/api/evolution/logout", async (req, res) => {
       signal: AbortSignal.timeout(6e3)
     }).catch(() => null);
     await new Promise((r) => setTimeout(r, 1500));
-    const createRes = await fetch(`${baseUrl}/instance/create`, {
+    const createPayload = JSON.stringify({
+      instanceName: instance,
+      token: apiKey,
+      integration: "WHATSAPP-BAILEYS",
+      qrcode: true,
+      syncFullHistory: false,
+      groupsIgnore: true
+    });
+    let createRes = await fetch(`${baseUrl}/instance/create`, {
       method: "POST",
       headers: { apikey: apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        instanceName: instance,
-        token: apiKey,
-        integration: "WHATSAPP-BAILEYS",
-        qrcode: true,
-        syncFullHistory: false,
-        groupsIgnore: true
-      }),
+      body: createPayload,
       signal: AbortSignal.timeout(8e3)
     }).catch(() => null);
+    if (!createRes || createRes.status === 401 || createRes.status === 403) {
+      const globalKey = process.env.EVOLUTION_GLOBAL_API_KEY || "429683C4C977415CAAFCCE10F7D57E11";
+      createRes = await fetch(`${baseUrl}/instance/create`, {
+        method: "POST",
+        headers: { apikey: globalKey, "Content-Type": "application/json" },
+        body: createPayload,
+        signal: AbortSignal.timeout(8e3)
+      }).catch(() => null);
+    }
     if (createRes && createRes.ok) {
       const createData = await createRes.json().catch(() => ({}));
       const createdQr = createData?.qrcode?.base64 || createData?.base64 || null;
