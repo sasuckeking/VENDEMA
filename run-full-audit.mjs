@@ -15,7 +15,7 @@ async function run() {
     const res = await fetch(`${BASE}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'nelson', password: 'elmejor19' })
+      body: JSON.stringify({ username: process.env.AUDIT_USER, password: process.env.AUDIT_PASSWORD })
     });
     const data = await res.json();
     if (res.ok && data.success && data.token) {

@@ -50,7 +50,10 @@ export function getSupabaseClient(url?: string, anonKey?: string): SupabaseClien
   const envKey = typeof process !== 'undefined' && process.env ? process.env.SUPABASE_ANON_KEY : '';
 
   const targetUrl = (url || currentUrl || envUrl || DEFAULT_SUPABASE_URL).trim();
-  const targetKey = (anonKey || currentKey || envKey || DEFAULT_SUPABASE_ANON_KEY).trim();
+  // Server only: the service-role key lets RLS stay closed to the public anon key. Never sent to another project URL.
+  const serviceKey = typeof process !== 'undefined' && process.env ? process.env.SUPABASE_SERVICE_ROLE_KEY : '';
+  const ownUrl = targetUrl === DEFAULT_SUPABASE_URL;
+  const targetKey = ((ownUrl && serviceKey) || anonKey || currentKey || envKey || DEFAULT_SUPABASE_ANON_KEY).trim();
 
   if (!targetUrl || !targetKey) {
     return null;
@@ -205,12 +208,7 @@ CREATE INDEX IF NOT EXISTS idx_feriados_fecha_efec ON public.calendario_feriados
 
 ALTER TABLE public.calendario_feriados ENABLE ROW LEVEL SECURITY;
 
-DO $$ 
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a calendario_feriados') THEN
-        CREATE POLICY "Permitir todo a calendario_feriados" ON public.calendario_feriados FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-END $$;
+DROP POLICY IF EXISTS "Permitir todo a calendario_feriados" ON public.calendario_feriados;
 
 -- Insertar feriados oficiales de República Dominicana (${years.join(', ')}) sin sobrescribir cambios existentes
 INSERT INTO public.calendario_feriados (feriado_id, anio, nombre, fecha_original, dia_original, estado, fecha_efectiva, movido_a_fecha, es_personalizado, nota)
@@ -250,12 +248,7 @@ CREATE INDEX IF NOT EXISTS idx_usuarios_username ON public.usuarios(username);
 CREATE INDEX IF NOT EXISTS idx_usuarios_role ON public.usuarios(role);
 
 -- Insertar usuarios iniciales por defecto (sin sobrescribir si ya existen)
-INSERT INTO public.usuarios (user_id, nombre, username, password, whatsapp, role, activo)
-VALUES
-    ('usr_super_nelson', 'Nelson', 'nelson', 'elmejor19', '18496260800', 'super_admin', TRUE),
-    ('usr_dueno_negocio', 'Dueño Todo Lapto', 'dueno', 'dueno123', '18094228738', 'dueno', TRUE),
-    ('usr_empleado_ventas', 'Asesor de Ventas', 'empleado', 'empleado123', '18492588738', 'empleado', TRUE)
-ON CONFLICT (username) DO NOTHING;
+-- Los usuarios se crean desde el CRM; nunca se siembran contraseñas por SQL
 
 -- 2. Tabla de Configuración Global del Sistema y Credenciales
 CREATE TABLE IF NOT EXISTS public.configuracion_sistema (
@@ -390,7 +383,7 @@ CREATE TABLE IF NOT EXISTS public.cerebro_ia_aprendizajes (
 -- 9. Tabla del Calendario Oficial de Feriados de República Dominicana (Ley 139-97)
 ${holidaysSql}
 
--- Habilitar RLS (Seguridad a Nivel de Filas) con Políticas de Lectura/Escritura para Anon Key
+-- Habilitar RLS (Seguridad a Nivel de Filas) cerrada a la clave pública (anon)
 ALTER TABLE public.usuarios ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.configuracion_sistema ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.catalogo_productos ENABLE ROW LEVEL SECURITY;
@@ -400,33 +393,15 @@ ALTER TABLE public.conversaciones_todolapto ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.recordatorios_seguimiento ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cerebro_ia_aprendizajes ENABLE ROW LEVEL SECURITY;
 
-DO $$ 
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a usuarios') THEN
-        CREATE POLICY "Permitir todo a usuarios" ON public.usuarios FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a configuracion_sistema') THEN
-        CREATE POLICY "Permitir todo a configuracion_sistema" ON public.configuracion_sistema FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a catalogo_productos') THEN
-        CREATE POLICY "Permitir todo a catalogo_productos" ON public.catalogo_productos FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a pedidos') THEN
-        CREATE POLICY "Permitir todo a pedidos" ON public.pedidos FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a contactos_whatsapp') THEN
-        CREATE POLICY "Permitir todo a contactos_whatsapp" ON public.contactos_whatsapp FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a conversaciones_todolapto') THEN
-        CREATE POLICY "Permitir todo a conversaciones_todolapto" ON public.conversaciones_todolapto FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a recordatorios_seguimiento') THEN
-        CREATE POLICY "Permitir todo a recordatorios_seguimiento" ON public.recordatorios_seguimiento FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a cerebro_ia_aprendizajes') THEN
-        CREATE POLICY "Permitir todo a cerebro_ia_aprendizajes" ON public.cerebro_ia_aprendizajes FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-END $$;
+-- Sin políticas: solo el servidor (SUPABASE_SERVICE_ROLE_KEY) puede leer o escribir
+DROP POLICY IF EXISTS "Permitir todo a usuarios" ON public.usuarios;
+DROP POLICY IF EXISTS "Permitir todo a configuracion_sistema" ON public.configuracion_sistema;
+DROP POLICY IF EXISTS "Permitir todo a catalogo_productos" ON public.catalogo_productos;
+DROP POLICY IF EXISTS "Permitir todo a pedidos" ON public.pedidos;
+DROP POLICY IF EXISTS "Permitir todo a contactos_whatsapp" ON public.contactos_whatsapp;
+DROP POLICY IF EXISTS "Permitir todo a conversaciones_todolapto" ON public.conversaciones_todolapto;
+DROP POLICY IF EXISTS "Permitir todo a recordatorios_seguimiento" ON public.recordatorios_seguimiento;
+DROP POLICY IF EXISTS "Permitir todo a cerebro_ia_aprendizajes" ON public.cerebro_ia_aprendizajes;
 `;
 }
 

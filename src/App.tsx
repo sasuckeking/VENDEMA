@@ -67,11 +67,29 @@ export default function App() {
     } catch {}
     setCurrentUser(null);
     setAuthToken(null);
+    setConversations([]);
+    setCustomers([]);
+    setOrders([]);
+    setSelectedSessionId(null);
+    selectedSessionRef.current = null;
     try {
       localStorage.removeItem('vendema_auth_user');
       localStorage.removeItem('vendema_auth_token');
     } catch {}
   };
+
+  // The server rejected our session (see main.tsx): go back to the login screen
+  useEffect(() => {
+    const onExpired = () => {
+      setCurrentUser(null);
+      setAuthToken(null);
+      setConversations([]);
+      setCustomers([]);
+      setOrders([]);
+    };
+    window.addEventListener('vendema:unauthorized', onExpired);
+    return () => window.removeEventListener('vendema:unauthorized', onExpired);
+  }, []);
 
   const lastConfigSaveRef = useRef<number>(0);
   const hasHydratedLocalConfigRef = useRef<boolean>(false);
@@ -86,7 +104,7 @@ export default function App() {
       }
     } catch {}
     return {
-      globalAiActive: true,
+      globalAiActive: false, // never claim the bot is on before the server says so
       ...(savedAi ? { aiProvider: savedAi } : {}),
       odoo: {
         url: 'https://todolapto.com.do/jsonrpc',
@@ -129,6 +147,13 @@ export default function App() {
   // Smart 1:1 WhatsApp mirror merger: preserves every real WhatsApp message (evolutionMessageId) without hiding duplicates,
   // Smart 1:1 WhatsApp mirror merger: preserves every real WhatsApp message (evolutionMessageId) without hiding duplicates,
   // while keeping recent optimistic local messages until Evolution API indexes them
+  // Same text twice is still two messages when WhatsApp (or the composer) gave them different ids
+  const areDistinctMessages = (a: Conversation['messages'][number], b: Conversation['messages'][number]) =>
+    Boolean(
+      (a.evolutionMessageId && b.evolutionMessageId && a.evolutionMessageId !== b.evolutionMessageId) ||
+        (a.clientId && b.clientId && a.clientId !== b.clientId)
+    );
+
   const mergeMessagesList = (
     existing: Conversation['messages'] = [],
     incoming: Conversation['messages'] = [],
@@ -146,6 +171,7 @@ export default function App() {
       // 1. Exact ID or evolutionMessageId match
       let existsIdx = combined.findIndex(inc => {
         if (inc.id === oldMsg.id) return true;
+        if (oldMsg.clientId && inc.clientId === oldMsg.clientId) return true;
         if (oldMsg.evolutionMessageId && inc.evolutionMessageId === oldMsg.evolutionMessageId) return true;
         return false;
       });
@@ -154,8 +180,9 @@ export default function App() {
       if (existsIdx < 0) {
         existsIdx = combined.findIndex((inc, idx) => {
           if (claimedIncomingIndices.has(idx)) return false;
+          if (areDistinctMessages(inc, oldMsg)) return false;
           if (
-            inc.sender === oldMsg.sender &&
+            (inc.sender === 'customer') === (oldMsg.sender === 'customer') &&
             inc.type === oldMsg.type &&
             oldText.length > 0 &&
             (inc.content || '').trim() === oldText &&
@@ -171,6 +198,13 @@ export default function App() {
       }
 
       if (existsIdx >= 0) {
+        if (oldMsg.clientId && !combined[existsIdx].clientId) {
+          combined[existsIdx] = { ...combined[existsIdx], clientId: oldMsg.clientId, sender: oldMsg.sender };
+        }
+        const order = { failed: 0, sending: 0, sent: 1, delivered: 2, read: 3 };
+        if (oldMsg.status && order[oldMsg.status] > (combined[existsIdx].status ? order[combined[existsIdx].status!] : 0)) {
+          combined[existsIdx] = { ...combined[existsIdx], status: oldMsg.status };
+        }
         if (oldMsg.quotedMessage && !combined[existsIdx].quotedMessage) {
           combined[existsIdx] = { ...combined[existsIdx], quotedMessage: oldMsg.quotedMessage };
         }
@@ -186,7 +220,7 @@ export default function App() {
       } else {
         // When incoming is a full authoritative load from /messages, do NOT keep old unmatched evolutionMessageId messages
         // unless they arrived in the last 25 seconds (e.g., via SSE before Evolution API indexed them)
-        if ((!isAuthoritativeFullLoad && oldMsg.evolutionMessageId) || !isFullIncomingRefresh || nowMs - oldTime < 25000) {
+        if ((!isAuthoritativeFullLoad && oldMsg.evolutionMessageId) || !isFullIncomingRefresh || nowMs - oldTime < 25000 || oldMsg.status === 'failed') {
           combined.push(oldMsg);
         }
       }
@@ -208,7 +242,8 @@ export default function App() {
 
       const isSemanticDupe = deduped.some(
         d =>
-          d.sender === m.sender &&
+          !areDistinctMessages(d, m) &&
+          (d.sender === 'customer') === (m.sender === 'customer') &&
           d.type === m.type &&
           mText.length > 0 &&
           (d.content || '').trim() === mText &&
@@ -253,17 +288,13 @@ export default function App() {
         // Deduplicate incomingList before returning
         const finalDedup: Conversation[] = [];
         const seenPhones = new Set<string>();
-        const seenNames = new Set<string>();
         const seenSessions = new Set<string>();
         for (const c of incomingList) {
           if (seenSessions.has(c.sessionId)) continue;
           const phone = c.customerPhone && c.customerPhone.length <= 12 ? c.customerPhone : '';
-          const nameKey = !isGenericContactName(c.customerName) ? c.customerName.trim().toLowerCase() : '';
           if (phone && seenPhones.has(phone)) continue;
-          if (!phone && nameKey && seenNames.has(nameKey)) continue;
           seenSessions.add(c.sessionId);
           if (phone) seenPhones.add(phone);
-          if (nameKey) seenNames.add(nameKey);
           finalDedup.push(c);
         }
         return finalDedup;
@@ -295,21 +326,6 @@ export default function App() {
             return pDigits === incDigits;
           });
           if (bySessionDigits) return bySessionDigits;
-        }
-
-        // 3. Non-generic customerName match ONLY if they don't have two different real phone numbers
-        if (!isGenericContactName(inc.customerName)) {
-          const incNorm = inc.customerName.trim().toLowerCase();
-          const incRealPhone = inc.customerPhone && inc.customerPhone.length <= 12 ? inc.customerPhone : '';
-          const byName = prev.find(p => {
-            if (claimedPrevSessionIds.has(p.sessionId)) return false;
-            if (isGenericContactName(p.customerName)) return false;
-            if (p.customerName.trim().toLowerCase() !== incNorm) return false;
-            const pRealPhone = p.customerPhone && p.customerPhone.length <= 12 ? p.customerPhone : '';
-            if (incRealPhone && pRealPhone && incRealPhone !== pRealPhone) return false;
-            return true;
-          });
-          if (byName) return byName;
         }
 
         return undefined;
@@ -379,8 +395,8 @@ export default function App() {
           profilePicUrl: inc.profilePicUrl || existingPrev?.profilePicUrl,
           messages: mergedMessages,
           messagesLoaded: existingPrev?.messagesLoaded || inc.messagesLoaded,
-          lastTimestamp: inc.lastTimestamp || existingPrev?.lastTimestamp,
-          lastMessagePreview: inc.lastMessagePreview || existingPrev?.lastMessagePreview,
+          lastTimestamp: inc.lastTimestamp || existingPrev?.lastTimestamp || '',
+          lastMessagePreview: inc.lastMessagePreview || existingPrev?.lastMessagePreview || '',
           unreadCount:
             selectedSessionRef.current === canonicalSessionId ||
             selectedSessionRef.current === inc.sessionId ||
@@ -406,16 +422,12 @@ export default function App() {
       // Strict final deduplication pass: eliminate all duplicate contacts and merge matching LID/phone sessions
       const finalDedup: Conversation[] = [];
       const seenPhones = new Map<string, number>();
-      const seenNames = new Map<string, number>();
 
       for (const c of candidateList) {
         const phone = c.customerPhone && c.customerPhone.length <= 12 ? c.customerPhone : '';
-        const nameKey = !isGenericContactName(c.customerName) ? c.customerName.trim().toLowerCase() : '';
 
         const existingIdx = (phone && seenPhones.has(phone))
           ? seenPhones.get(phone)!
-          : (nameKey && seenNames.has(nameKey))
-          ? seenNames.get(nameKey)!
           : -1;
 
         if (existingIdx >= 0) {
@@ -433,7 +445,6 @@ export default function App() {
 
         const newIdx = finalDedup.length;
         if (phone) seenPhones.set(phone, newIdx);
-        if (nameKey) seenNames.set(nameKey, newIdx);
         finalDedup.push(c);
       }
 
@@ -523,15 +534,13 @@ export default function App() {
   const loadData = async (isPoll = false) => {
     const fetchStartedAt = Date.now();
     try {
-      const [configData, productsData, convData, custData, ordersData, insightsData] =
-        await Promise.all([
-          safeFetch('/api/config'),
-          safeFetch('/api/odoo/products'),
-          safeFetch('/api/conversations'),
-          safeFetch('/api/customers'),
-          safeFetch('/api/orders'),
-          safeFetch('/api/ai/insights'),
-        ]);
+      // Slow sources (Odoo) fill in on their own so they never delay the inbox
+      safeFetch('/api/odoo/products').then(d => d?.success && d.products && setProducts(d.products));
+      safeFetch('/api/customers').then(d => d?.success && d.customers && setCustomers(d.customers));
+      safeFetch('/api/orders').then(d => d?.success && d.orders && setOrders(d.orders));
+      safeFetch('/api/ai/insights').then(d => d?.success && d.insights && setInsights(d.insights));
+
+      const [configData, convData] = await Promise.all([safeFetch('/api/config'), safeFetch('/api/conversations')]);
 
       // Do not let an in-flight background poll overwrite a config save that occurred after or within 10s of this poll
       const configRecentlySaved = Date.now() - lastConfigSaveRef.current < 10000 || fetchStartedAt < lastConfigSaveRef.current;
@@ -605,9 +614,6 @@ export default function App() {
           return loadedConfig;
         });
       }
-      if (productsData?.success && productsData.products) {
-        setProducts(productsData.products);
-      }
       if (convData?.success && Array.isArray(convData.conversations)) {
         if (convData.conversations.length > 0) {
           mergeConversations(convData.conversations);
@@ -620,15 +626,6 @@ export default function App() {
           selectedSessionRef.current = null;
           setSelectedSessionId(null);
         }
-      }
-      if (custData?.success && custData.customers) {
-        setCustomers(custData.customers);
-      }
-      if (ordersData?.success && ordersData.orders) {
-        setOrders(ordersData.orders);
-      }
-      if (insightsData?.success && insightsData.insights) {
-        setInsights(insightsData.insights);
       }
     } catch (err) {
       console.warn('Initial load error:', err);
@@ -644,9 +641,32 @@ export default function App() {
 
   // Subscribe to Server-Sent Events (SSE) + periodic poll for real-time updates
   useEffect(() => {
+    if (!currentUser) return;
     loadData();
 
+    // Coalesce bursts of updates into a single list refresh
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleListRefresh = () => {
+      if (refreshTimer) return;
+      refreshTimer = setTimeout(async () => {
+        refreshTimer = undefined;
+        const d = await safeFetch('/api/conversations');
+        if (d?.success && Array.isArray(d.conversations)) mergeConversations(d.conversations);
+      }, 400);
+    };
+    const catchUp = () => {
+      scheduleListRefresh();
+      if (selectedSessionRef.current) handleRefreshMessages(selectedSessionRef.current, true);
+    };
+
     const eventSource = new EventSource('/api/events');
+    // Runs on every (re)connection, so nothing received while offline is missed
+    eventSource.onopen = catchUp;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') catchUp();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', catchUp);
     eventSource.onmessage = event => {
       try {
         const payload = JSON.parse(event.data);
@@ -658,45 +678,53 @@ export default function App() {
             });
         } else if (
           (payload.type === 'new_message' || payload.type === 'message_updated') &&
-          payload.sessionId &&
-          payload.message
+          payload.payload?.sessionId &&
+          payload.payload?.message
         ) {
+          const { sessionId, message } = payload.payload as {
+            sessionId: string;
+            message: Conversation['messages'][number];
+          };
+          setConversations(prev => {
+            const idx = prev.findIndex(c => c.sessionId === sessionId);
+            if (idx < 0) {
+              scheduleListRefresh(); // first message of a brand new chat
+              return prev;
+            }
+            const c = prev[idx];
+            const isNew = !c.messages.some(
+              m =>
+                m.id === message.id ||
+                (message.evolutionMessageId && m.evolutionMessageId === message.evolutionMessageId) ||
+                (message.clientId && m.clientId === message.clientId)
+            );
+            const isLatest = new Date(message.timestamp).getTime() >= new Date(c.lastTimestamp || 0).getTime();
+            const next: Conversation = {
+              ...c,
+              messages: mergeMessagesList(c.messages, [message]),
+              ...(isLatest ? { lastMessagePreview: message.content, lastMessageType: message.type, lastTimestamp: message.timestamp } : {}),
+              unreadCount:
+                selectedSessionRef.current === sessionId
+                  ? 0
+                  : c.unreadCount + (isNew && message.sender === 'customer' ? 1 : 0),
+            };
+            const rest = prev.filter((_, i) => i !== idx);
+            return isNew && isLatest ? [next, ...rest] : prev.map((p, i) => (i === idx ? next : p));
+          });
+        } else if (payload.type === 'chat_ai_toggled' && payload.payload) {
+          const { sessionId, customerPhone, aiEnabled } = payload.payload;
           setConversations(prev =>
-            prev.map(c => {
-              if (c.sessionId === payload.sessionId) {
-                const mergedMsgs = mergeMessagesList(c.messages, [payload.message]);
-                return {
-                  ...c,
-                  messages: mergedMsgs,
-                  lastMessagePreview: payload.message.content || c.lastMessagePreview,
-                  lastTimestamp: payload.message.timestamp || c.lastTimestamp,
-                };
-              }
-              return c;
-            })
-          );
-        } else if (payload.type === 'chat_ai_toggled') {
-          setConversations(prev =>
-            prev.map(c => {
-              if (
-                c.sessionId === payload.sessionId ||
-                (payload.customerPhone && c.customerPhone === payload.customerPhone)
-              ) {
-                return { ...c, aiEnabled: payload.aiEnabled };
-              }
-              return c;
-            })
+            prev.map(c =>
+              c.sessionId === sessionId || (customerPhone && c.customerPhone === customerPhone)
+                ? { ...c, aiEnabled }
+                : c
+            )
           );
         } else if (payload.type === 'whatsapp_statuses_updated' && Array.isArray(payload.payload)) {
           setConfig(prev => ({ ...prev, activeWhatsAppStatuses: payload.payload }));
         } else if (payload.type === 'evolution_status' && payload.payload) {
           const isConnected = Boolean(payload.payload.connected);
           setConfig(prev => ({ ...prev, evolution: { ...prev.evolution, connected: isConnected } }));
-          if (!isConnected) {
-            setConversations([]);
-            selectedSessionRef.current = null;
-            setSelectedSessionId(null);
-          }
         } else if (payload.type === 'conversations_update') {
           const isCleared = Boolean(payload.payload?.cleared);
           if (isCleared) {
@@ -705,16 +733,7 @@ export default function App() {
             setSelectedSessionId(null);
             return;
           }
-          fetch('/api/conversations')
-            .then(r => r.json())
-            .then(d => {
-              if (d.success && Array.isArray(d.conversations)) {
-                mergeConversations(d.conversations);
-              }
-            });
-          if (selectedSessionRef.current) {
-            handleRefreshMessages(selectedSessionRef.current, true);
-          }
+          scheduleListRefresh();
         } else if (payload.type === 'config_updated' && payload.payload) {
           setGlobalHolidayOverrides(payload.payload.holidayOverrides || []);
           setConfig(payload.payload);
@@ -724,18 +743,24 @@ export default function App() {
       }
     };
 
+    // Live messages arrive by SSE. Poll chats quickly only while that stream is down.
     const interval = setInterval(() => {
-      loadData(true);
-      if (selectedSessionRef.current) {
-        handleRefreshMessages(selectedSessionRef.current, true);
-      }
+      if (eventSource.readyState !== EventSource.OPEN) catchUp();
     }, 4000);
+    const slowInterval = setInterval(() => {
+      loadData(true);
+      if (selectedSessionRef.current) handleRefreshMessages(selectedSessionRef.current, true);
+    }, 30000);
 
     return () => {
       eventSource.close();
       clearInterval(interval);
+      clearInterval(slowInterval);
+      clearTimeout(refreshTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', catchUp);
     };
-  }, []);
+  }, [currentUser?.id]);
 
   // Handlers
   const handleToggleGlobalAi = async () => {
@@ -800,57 +825,46 @@ export default function App() {
     text: string,
     quotedMessage?: Conversation['messages'][number]['quotedMessage']
   ) => {
-    const optimisticId = `msg-${Date.now()}-opt`;
+    const clientId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const optimisticMsg: Conversation['messages'][number] = {
-      id: optimisticId,
+      id: clientId,
+      clientId,
       sender: 'agent',
       type: 'text',
       content: text,
       quotedMessage,
       timestamp: new Date().toISOString(),
-      status: 'sent',
+      status: 'sending',
     };
+    const patch = (msg: Conversation['messages'][number]) =>
+      setConversations(prev =>
+        prev.map(c => (c.sessionId === sessionId ? { ...c, messages: mergeMessagesList(c.messages, [msg]) } : c))
+      );
 
-    // Optimistically add message immediately so UI is instant
-    setConversations(prev =>
-      prev.map(c => {
-        if (c.sessionId === sessionId) {
-          return {
-            ...c,
-            messages: mergeMessagesList(c.messages, [optimisticMsg]),
-            lastMessagePreview: text,
-            lastTimestamp: optimisticMsg.timestamp,
-          };
-        }
-        return c;
-      })
-    );
+    // Show it immediately and move the chat to the top, like WhatsApp Web
+    setConversations(prev => {
+      const target = prev.find(c => c.sessionId === sessionId);
+      if (!target) return prev;
+      const updated = {
+        ...target,
+        messages: mergeMessagesList(target.messages, [optimisticMsg]),
+        lastMessagePreview: text,
+        lastTimestamp: optimisticMsg.timestamp,
+      };
+      return [updated, ...prev.filter(c => c !== target)];
+    });
 
     try {
       const res = await fetch(`/api/conversations/${encodeURIComponent(sessionId)}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: text, quotedMessage }),
+        body: JSON.stringify({ content: text, quotedMessage, clientId }),
       });
       const data = await res.json();
-      if (data.success && data.message) {
-        setConversations(prev =>
-          prev.map(c => {
-            if (c.sessionId === sessionId) {
-              const withoutOpt = c.messages.filter(m => m.id !== optimisticId);
-              return {
-                ...c,
-                messages: mergeMessagesList(withoutOpt, [data.message]),
-                lastMessagePreview: text,
-                lastTimestamp: data.message.timestamp,
-              };
-            }
-            return c;
-          })
-        );
-      }
+      patch(data.success && data.message ? data.message : { ...optimisticMsg, status: 'failed' });
     } catch (err) {
       console.error(err);
+      patch({ ...optimisticMsg, status: 'failed' });
     }
   };
 

@@ -227,7 +227,8 @@ process.on('beforeExit', (code) => {
 });
 
 const app = express();
-app.set('trust proxy', true);
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
 const rawPort = process.env.PORT;
 const isNumericPort = rawPort && !isNaN(Number(rawPort));
 const PORT: number | string = isNumericPort ? Number(rawPort) : (rawPort || 3000);
@@ -238,7 +239,7 @@ app.use(express.urlencoded({ extended: true, limit: '35mb' }));
 // Request logging for Hostinger / Nginx reverse proxy debugging
 app.use((req, res, next) => {
   if (req.path !== '/health' && req.path !== '/ready' && req.path !== '/ping') {
-    console.log(`[HTTP ${req.method}] ${req.url} (Host: ${req.headers.host || 'unknown'})`);
+    console.log(`[HTTP ${req.method}] ${req.path} (Host: ${req.headers.host || 'unknown'})`);
   }
   next();
 });
@@ -251,16 +252,11 @@ const ALLOWED_CORS_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (!origin) {
-    res.header('Access-Control-Allow-Origin', '*');
-  } else if (
-    ALLOWED_CORS_ORIGINS.length === 0 ||
-    ALLOWED_CORS_ORIGINS.includes(origin) ||
-    origin.includes('.run.app') ||
-    origin.includes('todolapto.com') ||
-    origin.includes('localhost') ||
-    origin.includes('127.0.0.1')
-  ) {
+  res.header('X-Content-Type-Options', 'nosniff');
+  res.header('X-Frame-Options', 'SAMEORIGIN');
+  res.header('Referrer-Policy', 'same-origin');
+  // Same-origin requests need no CORS headers; only explicitly configured origins are allowed cross-site
+  if (origin && ALLOWED_CORS_ORIGINS.includes(origin)) {
     res.header('Access-Control-Allow-Origin', origin);
     res.header('Access-Control-Allow-Credentials', 'true');
     res.header('Vary', 'Origin');
@@ -302,6 +298,30 @@ app.get(['/ready', '/api/ready'], (_req, res) => {
   });
 });
 
+// Default-deny API gate: everything under /api requires a valid session except these routes
+const PUBLIC_API_PATHS = new Set([
+  '/health', '/ready', '/auth/login', '/auth/me', '/auth/logout', '/webhook', '/webhook/evolution',
+  '/system/time-status',
+]);
+const ADMIN_API_PATTERN =
+  /^\/(users|supabase|odoo\/test-connection|evolution\/(logout|restart|register-webhook|test-connection)|ai\/(save-credentials|test-provider)|holidays\/(sql|sync-supabase)|system\/(queue|locks|time-sync|time-reset)|admin\/bot-audit-log\/clear)(\/|$)/;
+
+app.use('/api', (req, res, next) => {
+  const apiPath = req.path.toLowerCase().replace(/\/+$/, '');
+  if (PUBLIC_API_PATHS.has(apiPath)) return next();
+  const verified = verifySignedSessionToken(extractTokenFromRequest(req));
+  const user = verified.valid ? systemUsers.find(u => u.id === verified.userId && u.activo) : undefined;
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Sesión no válida o expirada. Inicia sesión.' });
+  }
+  const isTimeRead = req.method === 'GET' && apiPath.startsWith('/system/time');
+  if (user.role === 'empleado' && ADMIN_API_PATTERN.test(apiPath) && !isTimeRead) {
+    return res.status(403).json({ success: false, message: 'No tienes permisos para esta acción.' });
+  }
+  (req as any).currentUser = user;
+  next();
+});
+
 // ---------------------------------------------------------
 // Server-Sent Events (SSE) Real-Time Broadcast Clients
 // ---------------------------------------------------------
@@ -321,14 +341,27 @@ function broadcastEvent(eventType: string, payload: any) {
 
 app.get('/api/events', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // Nginx must not buffer live messages
   res.flushHeaders?.();
 
-  res.write(`data: ${JSON.stringify({ type: 'connected', timestamp: new Date().toISOString() })}\n\n`);
+  res.write(`retry: 2000\ndata: ${JSON.stringify({ type: 'connected', timestamp: new Date().toISOString() })}\n\n`);
   sseClients.add(res);
 
+  // Keep proxies from dropping the stream, and end it once the session or the account is no longer valid
+  const token = extractTokenFromRequest(req);
+  const heartbeat = setInterval(() => {
+    const v = verifySignedSessionToken(token);
+    if (!v.valid || !systemUsers.some(u => u.id === v.userId && u.activo)) {
+      res.end();
+      return;
+    }
+    res.write(': ping\n\n');
+  }, 20000);
+
   req.on('close', () => {
+    clearInterval(heartbeat);
     sseClients.delete(res);
   });
 });
@@ -427,14 +460,14 @@ let appConfig: AppConfig = {
     url: process.env.ODOO_URL || 'https://todolapto.com.do/jsonrpc',
     db: process.env.ODOO_DB || 'odoo',
     uid: process.env.ODOO_UID ? Number(process.env.ODOO_UID) : 22,
-    apiKey: process.env.ODOO_API_KEY || '1dffd1433a7f49b6ec715fddf766c67f08f57c41',
+    apiKey: process.env.ODOO_API_KEY || '',
     connected: true,
     lastSync: new Date().toISOString(),
   },
   evolution: {
     serverUrl: process.env.EVOLUTION_SERVER_URL || 'https://evolution-evolution-api.blrfh6.easypanel.host',
     instance: process.env.EVOLUTION_INSTANCE || 'todolapto',
-    apiKey: process.env.EVOLUTION_API_KEY || '9C4281C5F9A2-4C50-BAD6-20329BDC634A',
+    apiKey: process.env.EVOLUTION_API_KEY || '',
     teamPhone: process.env.EVOLUTION_TEAM_PHONE || '18492588738',
     adminPhone: process.env.EVOLUTION_ADMIN_PHONE || '18496260800',
     connected: true,
@@ -612,7 +645,7 @@ function loadPersistedConfig() {
           : '';
         const effectiveEvoKey =
           !rawSavedEvoKey || rawSavedEvoKey === '52700613C062-421C-B800-FBC560B54BB4'
-            ? process.env.EVOLUTION_API_KEY || '9C4281C5F9A2-4C50-BAD6-20329BDC634A'
+            ? process.env.EVOLUTION_API_KEY || ''
             : rawSavedEvoKey;
 
         let effectiveServerUrl = (saved.evolution.serverUrl || '').trim();
@@ -684,12 +717,20 @@ loadPersistedConfig();
 // ---------------------------------------------------------
 const USERS_FILE_PATH = path.join(__dirname, '.vendema-users.json');
 const USERS_FALLBACK_PATH = path.join(process.cwd(), '.vendema-users.json');
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  crypto
-    .createHash('sha256')
-    .update(`vendema-crm-session-secret-${appConfig.odoo?.db || 'odoo'}-${__dirname}`)
-    .digest('hex');
+function loadSessionSecret(): string {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32) return process.env.SESSION_SECRET;
+  const file = path.join(__dirname, '.vendema-session-secret.json');
+  try {
+    // 'wx' so concurrent workers agree on a single secret
+    fs.writeFileSync(file, JSON.stringify({ secret: crypto.randomBytes(48).toString('hex') }), { flag: 'wx', mode: 0o600 });
+  } catch {}
+  try {
+    const { secret } = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    if (typeof secret === 'string' && secret.length >= 32) return secret;
+  } catch {}
+  return crypto.randomBytes(48).toString('hex');
+}
+const SESSION_SECRET = loadSessionSecret();
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 function isPasswordHashed(pw?: string): boolean {
@@ -745,6 +786,7 @@ interface ActiveSessionRecord {
 }
 
 const activeSessionsMap = new Map<string, ActiveSessionRecord>();
+const revokedSessions = new Set<string>();
 const loginRateLimitMap = new Map<string, { count: number; firstAttemptAt: number; lockedUntil: number }>();
 
 function createSignedSessionToken(user: UserAccount): { token: string; expiresAt: number } {
@@ -797,21 +839,8 @@ function verifySignedSessionToken(rawToken?: string): {
       activeSessionsMap.delete(sessionId);
       return { valid: false, expired: true };
     }
+    if (revokedSessions.has(sessionId)) return { valid: false };
     return { valid: true, userId, role: role as UserRole, sessionId };
-  }
-
-  // Backward compatibility for existing browser tokens within 24h window
-  const legacyMatch = clean.match(/^vendema_tk_(usr_[a-zA-Z0-9_]+)_(\d+)$/);
-  if (legacyMatch) {
-    const [, userId, tsStr] = legacyMatch;
-    const issuedAt = Number(tsStr);
-    if (issuedAt && Date.now() - issuedAt > SESSION_TTL_MS) {
-      return { valid: false, expired: true };
-    }
-    const u = systemUsers.find(usr => usr.id === userId && usr.activo);
-    if (u) {
-      return { valid: true, userId: u.id, role: u.role };
-    }
   }
 
   return { valid: false };
@@ -855,7 +884,7 @@ function clearSessionCookie(res: express.Response) {
   res.setHeader('Set-Cookie', 'vendema_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
 }
 
-function requireSessionRole(allowedRoles: UserRole[], enforceStrict = false) {
+function requireSessionRole(allowedRoles: UserRole[], enforceStrict = true) {
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const token = extractTokenFromRequest(req);
     if (!token) {
@@ -878,8 +907,7 @@ function requireSessionRole(allowedRoles: UserRole[], enforceStrict = false) {
       });
     }
     const user = systemUsers.find(u => u.id === verified.userId && u.activo);
-    const effectiveRole = user?.role || verified.role;
-    if (effectiveRole && !allowedRoles.includes(effectiveRole)) {
+    if (!user || !allowedRoles.includes(user.role)) {
       return res.status(403).json({
         success: false,
         message: 'No tienes permisos suficientes para realizar esta acción administrativa.',
@@ -890,66 +918,32 @@ function requireSessionRole(allowedRoles: UserRole[], enforceStrict = false) {
   };
 }
 
-const DEFAULT_USERS: UserAccount[] = [
-  {
-    id: 'usr_super_nelson',
-    nombre: 'Nelson',
-    username: 'nelson',
-    password: hashUserPassword('elmejor19'),
-    whatsapp: '18496260800',
-    role: 'super_admin',
-    activo: true,
-    createdBy: 'system',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'usr_dueno_negocio',
-    nombre: 'Dueño Todo Lapto',
-    username: 'dueno',
-    password: hashUserPassword('dueno123'),
-    whatsapp: '18094228738',
-    role: 'dueno',
-    activo: true,
-    createdBy: 'nelson',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'usr_empleado_ventas',
-    nombre: 'Asesor de Ventas',
-    username: 'empleado',
-    password: hashUserPassword('empleado123'),
-    whatsapp: '18492588738',
-    role: 'empleado',
-    activo: true,
-    createdBy: 'nelson',
-    createdAt: new Date().toISOString(),
-  },
-];
+// No built-in accounts. A fresh install with no users can bootstrap one admin through VENDEMA_ADMIN_PASSWORD.
+const DEFAULT_USERS: UserAccount[] =
+  (process.env.VENDEMA_ADMIN_PASSWORD || '').length >= 10
+    ? [
+        {
+          id: 'usr_super_nelson',
+          nombre: 'Nelson',
+          username: 'nelson',
+          password: hashUserPassword(process.env.VENDEMA_ADMIN_PASSWORD!),
+          whatsapp: '18496260800',
+          role: 'super_admin',
+          activo: true,
+          createdBy: 'system',
+          createdAt: new Date().toISOString(),
+        },
+      ]
+    : [];
 
 let systemUsers: UserAccount[] = [];
 
 function ensureDefaultUsersPresent(): boolean {
   let migratedAny = false;
-  for (const defUser of DEFAULT_USERS) {
-    const idx = systemUsers.findIndex(u => u.username.toLowerCase() === defUser.username.toLowerCase());
-    if (idx === -1) {
-      if (defUser.username === 'nelson') {
-        systemUsers.unshift({ ...defUser });
-      } else {
-        systemUsers.push({ ...defUser });
-      }
-      migratedAny = true;
-    } else if (defUser.username === 'nelson') {
-      systemUsers[idx].role = 'super_admin';
-      systemUsers[idx].activo = true;
-      if (!systemUsers[idx].password) {
-        systemUsers[idx].password = defUser.password;
-        migratedAny = true;
-      }
-    } else if (!systemUsers[idx].password) {
-      systemUsers[idx].password = defUser.password;
-      migratedAny = true;
-    }
+  const admin = systemUsers.find(u => u.username.toLowerCase() === 'nelson');
+  if (admin) {
+    admin.role = 'super_admin';
+    admin.activo = true;
   }
 
   // Transparently migrate any existing plain-text passwords in memory to scrypt hash
@@ -1036,7 +1030,7 @@ async function hydrateAndSyncUsersWithSupabase(): Promise<void> {
       ensureDefaultUsersPresent();
     }
     // Always push full user list back to Supabase (`public.usuarios` + cloud backup)
-    await syncAllUsersToSupabase(systemUsers, appConfig.supabase?.url, appConfig.supabase?.anonKey);
+    if (systemUsers.length > 0) await syncAllUsersToSupabase(systemUsers, appConfig.supabase?.url, appConfig.supabase?.anonKey);
   } catch (err: any) {
     console.warn('[Supabase Users Sync Info]:', err.message);
   }
@@ -3987,8 +3981,11 @@ function isDuplicateChatMessage(existingList: ChatMessage[], newMsg: ChatMessage
     if (normNewId && (normNewId === normId || normNewId === normEvoId)) return true;
     if (normNewEvoId && (normNewEvoId === normId || normNewEvoId === normEvoId)) return true;
 
+    if (normEvoId && normNewEvoId) return false; // two distinct real WhatsApp messages
+
     // 2. Content + Sender + Timestamp proximity match (within 60s)
-    if (m.sender === newMsg.sender && m.type === newMsg.type) {
+    const sameSide = (m.sender === 'customer') === (newMsg.sender === 'customer');
+    if (sameSide && m.type === newMsg.type) {
       if (newText && (m.content || '').trim() === newText) {
         const mTime = new Date(m.timestamp).getTime();
         if (Math.abs(newTime - mTime) <= 60000) {
@@ -4539,8 +4536,7 @@ async function syncEvolutionChats(forceWide = false): Promise<Conversation[]> {
           c.sessionId === remoteJid ||
           (rawAlt && c.sessionId === rawAlt) ||
           (cleanPhone && cleanPhone.length <= 13 && c.customerPhone === cleanPhone) ||
-          relatedJidsBySession.get(c.sessionId)?.has(remoteJid) ||
-          (!isGenericContactName(pushName) && !isGenericContactName(c.customerName) && c.customerName.trim().toLowerCase() === pushName.trim().toLowerCase())
+          relatedJidsBySession.get(c.sessionId)?.has(remoteJid)
       );
 
       if (!conv) {
@@ -5172,6 +5168,14 @@ function mergeWithLocalMessages(
     }
 
     if (existingIdx >= 0) {
+      if (localMsg.clientId) {
+        const target = combined[existingIdx];
+        target.clientId = localMsg.clientId;
+        target.sender = localMsg.sender;
+        if (!target.status || target.status === 'sending') {
+          target.status = localMsg.status === 'delivered' || localMsg.status === 'read' ? localMsg.status : 'sent';
+        }
+      }
       // Preserve local quotedMessage, transcription, aiAnalysis or mediaUrl if Evolution API record didn't include it
       if (localMsg.quotedMessage && !combined[existingIdx].quotedMessage) {
         combined[existingIdx].quotedMessage = localMsg.quotedMessage;
@@ -5211,7 +5215,7 @@ function mergeWithLocalMessages(
     }
   }
   for (const m of combined) {
-    if (!m.evolutionMessageId && (m.id.startsWith('msg-') || m.id.startsWith('sim-'))) {
+    if (!m.clientId && !m.evolutionMessageId && (m.id.startsWith('msg-') || m.id.startsWith('sim-'))) {
       const key = `${m.sender}::${(m.content || '').trim()}`;
       if (seenConfirmedKeys.has(key)) continue;
     }
@@ -6430,7 +6434,8 @@ async function sendEvolutionMessageWithStatus(
   numberOrJid: string,
   text: string,
   delayMs = 1000,
-  isManualAgent = false
+  isManualAgent = false,
+  quoted?: ChatMessage['quotedMessage']
 ): Promise<{ ok: boolean; socketClosed: boolean; messageId?: string }> {
   if (isWhatsAppGroup(numberOrJid)) {
     console.log(`🛡️ [Grupo bloqueado]: Envío a grupo cancelado (${numberOrJid})`);
@@ -6448,7 +6453,7 @@ async function sendEvolutionMessageWithStatus(
 
   // 1. Anti-Duplicate: Drop identical message dispatched to this target within 60s
   const lastExactTs = recentOutboundDispatches.get(dispatchKey);
-  if (lastExactTs && nowMs - lastExactTs < 60000) {
+  if (!isManualAgent && lastExactTs && nowMs - lastExactTs < 60000) {
     console.log(`🛡️ [Anti-Duplicate]: Mensaje idéntico ya despachado a ${cleanTargetKey} hace ${Math.round((nowMs - lastExactTs) / 1000)}s. Cancelando duplicado.`);
     return { ok: true, socketClosed: false };
   }
@@ -6484,6 +6489,14 @@ async function sendEvolutionMessageWithStatus(
           number: dispatchTarget,
           text,
           delay: delayMs,
+          ...(quoted?.id
+            ? {
+                quoted: {
+                  key: { id: String(quoted.id).replace(/^evo-/, '') },
+                  message: { conversation: quoted.text || '' },
+                },
+              }
+            : {}),
         }),
         signal: AbortSignal.timeout(20000),
       });
@@ -6562,7 +6575,8 @@ async function sendEvolutionMessageWithStatus(
         error: fetchErr?.message || 'Error de red o timeout al despachar a Evolution API',
       });
 
-      if (attempt === 1) {
+      // On timeout the message may already be out: report a manual send as failed instead of sending it twice
+      if (attempt === 1 && !isManualAgent) {
         const reconnected = await ensureEvolutionInstanceConnected();
         if (reconnected) {
           await sleepMs(800);
@@ -6649,7 +6663,8 @@ async function sendEvolutionMessageToConversation(
   conv: Conversation,
   text: string,
   delayMs = 1000,
-  isManualAgent = false
+  isManualAgent = false,
+  quoted?: ChatMessage['quotedMessage']
 ): Promise<{ ok: boolean; messageId?: string }> {
   // Never send automated or bot messages to WhatsApp groups
   if (isWhatsAppGroup(conv.sessionId) || isWhatsAppGroup(conv.customerPhone)) {
@@ -6684,7 +6699,7 @@ async function sendEvolutionMessageToConversation(
   const trimmedText = text.trim();
 
   // Dispatch directly to Evolution API with delayMs (Evolution API natively handles typing simulation for delayMs and delivers)
-  const result = await sendEvolutionMessageWithStatus(primaryTarget, text, delayMs, isManualAgent);
+  const result = await sendEvolutionMessageWithStatus(primaryTarget, text, delayMs, isManualAgent, quoted);
 
   if (result.ok) {
     if (!isManualAgent) {
@@ -8075,7 +8090,7 @@ function buildFiveServiceHealthSnapshot(): ServiceHealthProbe[] {
   return [backendProbe, supabaseProbe, evolutionProbe, openaiProbe, odooProbe];
 }
 
-app.get('/api/system/logs', requireSessionRole(['super_admin'], false), (req, res) => {
+app.get('/api/system/logs', requireSessionRole(['super_admin'], true), (req, res) => {
   const service = req.query.service as string | undefined;
   const status = req.query.status as string | undefined;
   const severity = req.query.severity as string | undefined;
@@ -8171,7 +8186,7 @@ app.get('/api/system/logs', requireSessionRole(['super_admin'], false), (req, re
   });
 });
 
-app.get('/api/system/diagnostics', requireSessionRole(['super_admin'], false), (_req, res) => {
+app.get('/api/system/diagnostics', requireSessionRole(['super_admin'], true), (_req, res) => {
   const activeLocks = getActiveConversationLocks();
   const fiveServices = buildFiveServiceHealthSnapshot();
   const mapProbe = (svcName: string) => {
@@ -8268,7 +8283,7 @@ app.post('/api/system/queue/clear', (_req, res) => {
   });
 });
 
-app.post('/api/system/logs/clear', requireSessionRole(['super_admin'], false), (_req, res) => {
+app.post('/api/system/logs/clear', requireSessionRole(['super_admin'], true), (_req, res) => {
   systemApiLogs.length = 0;
   persistentJobQueue = persistentJobQueue.filter(
     j => j.status === 'PROCESSING' || j.status === 'PENDING' || j.status === 'RECEIVED'
@@ -8289,7 +8304,7 @@ app.post('/api/system/logs/clear', requireSessionRole(['super_admin'], false), (
   res.json({ success: true, message: 'Registros del sistema vaciados con éxito' });
 });
 
-app.post('/api/system/logs/test-ping', requireSessionRole(['super_admin'], false), async (_req, res) => {
+app.post('/api/system/logs/test-ping', requireSessionRole(['super_admin'], true), async (_req, res) => {
   const results: any = { backend: { ok: true, status: 200, durationMs: 1 }, supabase: null, evolution: null, odoo: null, openai: null };
 
   // 0. Test Supabase Connection
@@ -8418,7 +8433,7 @@ app.get('/api/config', async (_req, res) => {
   if (!appConfig.evolution.serverUrl || /\.supabase\.co/i.test(appConfig.evolution.serverUrl)) {
     appConfig.evolution.serverUrl = process.env.EVOLUTION_SERVER_URL || 'https://evolution-evolution-api.blrfh6.easypanel.host';
     appConfig.evolution.instance = appConfig.evolution.instance || process.env.EVOLUTION_INSTANCE || 'todolapto';
-    appConfig.evolution.apiKey = appConfig.evolution.apiKey || process.env.EVOLUTION_API_KEY || '9C4281C5F9A2-4C50-BAD6-20329BDC634A';
+    appConfig.evolution.apiKey = appConfig.evolution.apiKey || process.env.EVOLUTION_API_KEY || '';
   }
 
   // Ensure AI Provider credentials and settings are synchronized from Supabase if missing locally
@@ -8530,7 +8545,10 @@ app.post('/api/holidays/overrides', async (req, res) => {
   });
 });
 
-app.post('/api/config', requireSessionRole(['super_admin', 'dueno', 'empleado'], false), async (req, res) => {
+app.post('/api/config', requireSessionRole(['super_admin', 'dueno', 'empleado'], true), async (req, res) => {
+  if ((req as any).currentUser?.role === 'empleado' && Object.keys(req.body || {}).some(k => k !== 'globalAiActive')) {
+    return res.status(403).json({ success: false, message: 'Solo un administrador puede cambiar la configuración.' });
+  }
   const { globalAiActive, aiProvider, odoo, evolution, supabase, holidayOverrides } = req.body;
   if (globalAiActive !== undefined) {
     appConfig.globalAiActive = Boolean(globalAiActive);
@@ -8905,8 +8923,8 @@ function findMatchingSystemUser(rawIdentifier: string): UserAccount | undefined 
 }
 
 app.post('/api/auth/login', async (req, res) => {
-  const { username, password } = req.body;
-  if (!username || !password) {
+  const { username, password } = req.body || {};
+  if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
     return res.status(400).json({ success: false, message: 'Ingresa tu nombre de usuario y contraseña.' });
   }
 
@@ -8942,7 +8960,7 @@ app.post('/api/auth/login', async (req, res) => {
     });
     return res.status(401).json({
       success: false,
-      message: !found ? 'Nombre de usuario no encontrado.' : 'Contraseña incorrecta.',
+      message: 'Usuario o contraseña incorrectos.',
     });
   }
 
@@ -9001,12 +9019,13 @@ app.post('/api/auth/logout', (req, res) => {
   const verified = verifySignedSessionToken(token);
   if (verified.sessionId) {
     activeSessionsMap.delete(verified.sessionId);
+    revokedSessions.add(verified.sessionId);
   }
   clearSessionCookie(res);
   res.json({ success: true, message: 'Sesión cerrada correctamente.' });
 });
 
-app.get('/api/users', requireSessionRole(['super_admin', 'dueno'], false), async (req, res) => {
+app.get('/api/users', requireSessionRole(['super_admin', 'dueno'], true), async (req, res) => {
   await hydrateAndSyncUsersWithSupabase();
   const requester = (req as any).currentUser as UserAccount | undefined;
   const isRequesterSuperAdmin = requester?.role === 'super_admin';
@@ -9039,7 +9058,7 @@ app.get('/api/users', requireSessionRole(['super_admin', 'dueno'], false), async
   });
 });
 
-app.post('/api/users', requireSessionRole(['super_admin', 'dueno'], false), async (req, res) => {
+app.post('/api/users', requireSessionRole(['super_admin', 'dueno'], true), async (req, res) => {
   const { nombre, username, password, whatsapp, role } = req.body;
   const requester = (req as any).currentUser as UserAccount | undefined;
   const isRequesterSuperAdmin = requester?.role === 'super_admin';
@@ -9103,7 +9122,7 @@ app.post('/api/users', requireSessionRole(['super_admin', 'dueno'], false), asyn
   });
 });
 
-app.put('/api/users/:id', requireSessionRole(['super_admin', 'dueno'], false), async (req, res) => {
+app.put('/api/users/:id', requireSessionRole(['super_admin', 'dueno'], true), async (req, res) => {
   const { id } = req.params;
   const userIdx = systemUsers.findIndex(u => u.id === id);
 
@@ -9174,7 +9193,7 @@ app.put('/api/users/:id', requireSessionRole(['super_admin', 'dueno'], false), a
   });
 });
 
-app.delete('/api/users/:id', requireSessionRole(['super_admin', 'dueno'], false), async (req, res) => {
+app.delete('/api/users/:id', requireSessionRole(['super_admin', 'dueno'], true), async (req, res) => {
   const { id } = req.params;
   const targetUser = systemUsers.find(u => u.id === id);
 
@@ -9433,7 +9452,7 @@ app.post('/api/evolution/test-connection', async (req, res) => {
       res.json({
         success: true,
         message: `Conexión a Evolution API exitosa (Instancia: ${appConfig.evolution.instance}). ${conversations.length} conversaciones sincronizadas.`,
-        instances: data,
+        instances: (Array.isArray(data) ? data : []).map((i: any) => ({ name: i?.name, connectionStatus: i?.connectionStatus })),
       });
     } else {
       res.json({
@@ -9456,7 +9475,7 @@ app.get('/api/evolution/qrcode', async (req, res) => {
   if (!appConfig.evolution.serverUrl || /\.supabase\.co/i.test(appConfig.evolution.serverUrl)) {
     appConfig.evolution.serverUrl = process.env.EVOLUTION_SERVER_URL || 'https://evolution-evolution-api.blrfh6.easypanel.host';
     appConfig.evolution.instance = appConfig.evolution.instance || process.env.EVOLUTION_INSTANCE || 'todolapto';
-    appConfig.evolution.apiKey = appConfig.evolution.apiKey || process.env.EVOLUTION_API_KEY || '9C4281C5F9A2-4C50-BAD6-20329BDC634A';
+    appConfig.evolution.apiKey = appConfig.evolution.apiKey || process.env.EVOLUTION_API_KEY || '';
   }
   const { serverUrl, instance, apiKey } = appConfig.evolution;
   const baseUrl = (serverUrl || '').replace(/\/$/, '');
@@ -9532,7 +9551,7 @@ app.get('/api/evolution/qrcode', async (req, res) => {
     }
 
     // 3. Not 'open': if closed/unlinked, wipe old chats so disconnected WhatsApp never shows stale conversations
-    clearAllChatsOnWhatsAppDisconnect(currentState, currentState === 'close' || currentState === 'logged_out');
+    clearAllChatsOnWhatsAppDisconnect(currentState, currentState === 'logged_out');
 
     // CRITICAL: Background status checks (!forceConnect) from Navbar/SettingsView MUST NEVER call /instance/connect/:instance!
     // And if an ownerJid is already linked, NEVER call /instance/connect/:instance!
@@ -9637,8 +9656,8 @@ app.post('/api/evolution/logout', async (req, res) => {
       body: createPayload,
       signal: AbortSignal.timeout(8000),
     }).catch(() => null);
-    if (!createRes || createRes.status === 401 || createRes.status === 403) {
-      const globalKey = process.env.EVOLUTION_GLOBAL_API_KEY || '429683C4C977415CAAFCCE10F7D57E11';
+    if (process.env.EVOLUTION_GLOBAL_API_KEY && (!createRes || createRes.status === 401 || createRes.status === 403)) {
+      const globalKey = process.env.EVOLUTION_GLOBAL_API_KEY || '';
       createRes = await fetch(`${baseUrl}/instance/create`, {
         method: 'POST',
         headers: { apikey: globalKey, 'Content-Type': 'application/json' },
@@ -9769,8 +9788,8 @@ app.get('/api/evolution/media/:messageId', async (req, res) => {
 
   res.setHeader('Content-Type', media.mimetype);
   res.setHeader('Content-Length', media.buffer.length);
-  res.setHeader('Accept-Ranges', 'bytes');
-  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'"); // a file sent by a contact must never run as a page
+  res.setHeader('Cache-Control', 'private, max-age=86400');
   res.send(media.buffer);
 });
 
@@ -9798,10 +9817,9 @@ app.get('/api/conversations', async (req, res) => {
     lastEvolutionChatsSync = 0;
     await syncEvolutionChats(true).catch(() => {});
   } else if (conversations.length === 0 || now - lastEvolutionChatsSync > 15000) {
-    await syncEvolutionChats(conversations.length === 0).catch(() => {});
-  }
-  if (!appConfig.evolution.connected && evolutionLastKnownState !== 'open') {
-    return res.json({ success: true, conversations: [] });
+    // Never make the inbox wait on Evolution when there is something to show
+    const pending = syncEvolutionChats(conversations.length === 0).catch(() => []);
+    if (conversations.length === 0) await pending;
   }
   // Filter out the store's own WhatsApp number and resolve latest Odoo client status
   const ownPhone = (evolutionQrCache.ownerJid || '18094228738').replace(/@.*$/, '').replace(/\D/g, '');
@@ -9979,19 +9997,28 @@ app.post('/api/conversations/:sessionId/send', async (req, res) => {
     return res.status(404).json({ success: false, message: 'Conversación no encontrada' });
   }
 
-  const { content, quotedMessage } = req.body;
-  if (!content) {
+  const { content, quotedMessage, clientId } = req.body || {};
+  if (typeof content !== 'string' || !content.trim()) {
     return res.status(400).json({ success: false, message: 'Contenido requerido' });
   }
 
+  const localId =
+    typeof clientId === 'string' && /^msg-[\w-]{5,60}$/.test(clientId)
+      ? clientId
+      : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  // A retried HTTP request must never send the same WhatsApp message twice
+  const already = conv.messages.find(m => m.clientId === localId);
+  if (already) return res.json({ success: true, message: already });
+
   const newMsg: ChatMessage = {
-    id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: localId,
+    clientId: localId,
     sender: 'agent',
     type: 'text',
     content,
     quotedMessage,
     timestamp: new Date().toISOString(),
-    status: 'sent',
+    status: 'sending',
   };
 
   recordLocalMessage(conv.sessionId, newMsg, conv.customerPhone);
@@ -10003,17 +10030,22 @@ app.post('/api/conversations/:sessionId/send', async (req, res) => {
   broadcastEvent('new_message', { sessionId: conv.sessionId, message: newMsg });
   res.json({ success: true, message: newMsg });
 
-  // Deliver to WhatsApp via Evolution API in background so UI never blocks
-  sendEvolutionMessageToConversation(conv, content, 400, true)
+  broadcastEvent('conversations_update', { count: conversations.length });
+
+  // Deliver in background so the UI never blocks, then report the real outcome (sent / failed)
+  sendEvolutionMessageToConversation(conv, content, 0, true, quotedMessage)
     .then(r => {
-      if (r.messageId) {
+      if (r.ok && r.messageId) {
         newMsg.evolutionMessageId = r.messageId;
         newMsg.id = `evo-${r.messageId}`;
-        const contactKeys = getConversationContactKeys(conv);
-        markMessageIdProcessed(r.messageId, contactKeys);
+        markMessageIdProcessed(r.messageId, getConversationContactKeys(conv));
       }
+      newMsg.status = r.ok ? 'sent' : 'failed';
     })
-    .catch(() => {});
+    .catch(() => {
+      newMsg.status = 'failed';
+    })
+    .finally(() => broadcastEvent('message_updated', { sessionId: conv.sessionId, message: newMsg }));
 });
 
 // Send Odoo Product Card + Real Product Photo directly to Customer WhatsApp
@@ -10121,12 +10153,12 @@ app.post('/api/conversations/:sessionId/send-media', async (req, res) => {
   const newMsg: ChatMessage = {
     id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     sender: 'agent',
-    type: mediaType === 'audio' ? 'audio' : mediaType === 'video' ? 'video' : 'image',
+    type: mediaType === 'audio' ? 'audio' : mediaType === 'video' ? 'video' : mediaType === 'document' ? 'document' : 'image',
     content: caption || (mediaType === 'audio' ? '🎤 Nota de voz enviada' : mediaType === 'video' ? '🎥 Video enviado' : '📷 Imagen enviada'),
     mediaUrl: dataUri,
     mediaMimeType: mimeType,
     timestamp: new Date().toISOString(),
-    status: 'sent',
+    status: sentOk ? 'sent' : 'failed',
   };
 
   recordLocalMessage(conv.sessionId, newMsg, conv.customerPhone);
@@ -13509,11 +13541,40 @@ Responde ÚNICAMENTE con el objeto JSON.`;
   }
 });
 
+let immediateSyncTimer: NodeJS.Timeout | null = null;
+function scheduleImmediateChatSync(): void {
+  if (immediateSyncTimer) return;
+  immediateSyncTimer = setTimeout(() => {
+    immediateSyncTimer = null;
+    lastEvolutionChatsSync = 0;
+    syncEvolutionChats().catch(() => {});
+  }, 1200);
+}
+
 // Track raw webhook HTTP deliveries so duplicate Evolution API webhook retries are ignored without prematurely marking the message as bot-processed
 const seenWebhookDeliveryIds = new Map<string, number>();
 
 // 9. Fase 1.3 — Webhook for Evolution API (Real-Time Inbound Messages, Batch Support, Persistent Queue)
+// Derived from the instance key so every deployment agrees on it
+function getWebhookSecret(): string {
+  return crypto.createHmac('sha256', appConfig.evolution.apiKey || SESSION_SECRET).update('vendema-webhook-v1').digest('hex');
+}
+
+function safeEqual(a: unknown, b: string): boolean {
+  if (typeof a !== 'string' || !a || !b) return false;
+  const ha = crypto.createHash('sha256').update(a).digest();
+  const hb = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
 const handleEvolutionWebhook = async (req: express.Request, res: express.Response) => {
+  // Evolution sends our secret header (set at registration) or the instance token in the body
+  if (
+    !safeEqual(req.headers['x-vendema-webhook-secret'], getWebhookSecret()) &&
+    !safeEqual(req.body?.apikey, appConfig.evolution.apiKey)
+  ) {
+    return res.status(401).json({ received: false });
+  }
   res.status(200).json({ received: true });
 
   const body = req.body || {};
@@ -13561,7 +13622,33 @@ const handleEvolutionWebhook = async (req: express.Request, res: express.Respons
         broadcastEvent('evolution_status', { connected: true, state: 'open' });
       }
     } else if (newState === 'close' || newState === 'closed' || newState === 'logged_out') {
-      clearAllChatsOnWhatsAppDisconnect('close', true);
+      // Only a real unlink (401) wipes chats; Baileys also emits 'close' on ordinary reconnects
+      const unlinked = newState === 'logged_out' || Number(body?.data?.statusReason) === 401;
+      clearAllChatsOnWhatsAppDisconnect(newState, unlinked);
+    }
+    return;
+  }
+
+  // Delivery / read ticks for messages we sent
+  if (rawEvent === 'messages.update') {
+    const updates = Array.isArray(body?.data) ? body.data : [body?.data];
+    const rank: Record<string, number> = { sending: 0, failed: 0, sent: 1, delivered: 2, read: 3 };
+    const statusMap: Record<string, 'sent' | 'delivered' | 'read'> = {
+      SERVER_ACK: 'sent', DELIVERY_ACK: 'delivered', READ: 'read', PLAYED: 'read',
+    };
+    for (const u of updates) {
+      const id = u?.keyId || u?.key?.id;
+      const status = statusMap[String(u?.status || u?.update?.status || '')];
+      if (!id || !status) continue;
+      for (const conv of conversations) {
+        const msg = conv.messages.find(m => m.evolutionMessageId === id);
+        if (!msg) continue;
+        if (msg.sender !== 'customer' && rank[status] > rank[msg.status || 'sending']) {
+          msg.status = status;
+          broadcastEvent('message_updated', { sessionId: conv.sessionId, message: msg });
+        }
+        break;
+      }
     }
     return;
   }
@@ -13598,7 +13685,10 @@ const handleEvolutionWebhook = async (req: express.Request, res: express.Respons
 
   for (const messageData of rawBatchList) {
     const key = messageData?.key;
-    if (!key || key.fromMe) {
+    if (!key) continue;
+    if (key.fromMe) {
+      // Sent from the phone or another device: the sync path already deduplicates CRM sends
+      scheduleImmediateChatSync();
       continue;
     }
 
@@ -13613,6 +13703,7 @@ const handleEvolutionWebhook = async (req: express.Request, res: express.Respons
     const msgTimeMs = rawMsgTs > 0 ? (rawMsgTs < 1e12 ? rawMsgTs * 1000 : rawMsgTs) : effectiveNowMs;
     if (effectiveNowMs - msgTimeMs > 15 * 60 * 1000) {
       markMessageIdProcessed(messageId, [key.remoteJid || '']);
+      scheduleImmediateChatSync(); // still show it in the inbox, just never auto-reply to it
       continue;
     }
 
@@ -13717,8 +13808,7 @@ const handleEvolutionWebhook = async (req: express.Request, res: express.Respons
         c.sessionId === remoteJid ||
         (rawAlt && c.sessionId === rawAlt) ||
         (senderNumber && senderNumber.length <= 12 && c.customerPhone === senderNumber) ||
-        relatedJidsBySession.get(c.sessionId)?.has(remoteJid) ||
-        (!isGenericContactName(pushName) && !isGenericContactName(c.customerName) && c.customerName.trim().toLowerCase() === pushName.trim().toLowerCase())
+        relatedJidsBySession.get(c.sessionId)?.has(remoteJid)
     );
 
     const canonicalNewJid =
@@ -13731,7 +13821,7 @@ const handleEvolutionWebhook = async (req: express.Request, res: express.Respons
         sessionId: canonicalNewJid,
         customerPhone: senderNumber,
         customerName: pushName,
-        aiEnabled: true,
+        aiEnabled: ![canonicalNewJid, remoteJid, senderNumber].some(k => k && aiEnabledBySession.get(k) === false),
         unreadCount: 1,
         lastTimestamp: parsedIncoming.timestamp,
         lastMessagePreview: parsedIncoming.content,
@@ -13752,13 +13842,13 @@ const handleEvolutionWebhook = async (req: express.Request, res: express.Respons
       if (remoteJid) jSet.add(remoteJid);
       if (rawAlt) jSet.add(rawAlt);
       relatedJidsBySession.set(conv.sessionId, jSet);
-      conv.unreadCount += 1;
       conv.lastTimestamp = parsedIncoming.timestamp;
       conv.lastMessagePreview = parsedIncoming.content;
       conv.lastMessageType = parsedIncoming.type;
       if (!isDuplicateChatMessage(conv.messages, parsedIncoming)) {
         hydrateQuotedMessageById(parsedIncoming, conv.messages, conv.customerName || pushName);
         conv.messages.push(parsedIncoming);
+        conv.unreadCount = (conv.unreadCount || 0) + 1;
       }
     }
 
@@ -13876,6 +13966,7 @@ app.post('/api/evolution/register-webhook', async (req, res) => {
         webhook: {
           enabled: true,
           url: targetWebhookUrl,
+          headers: { 'x-vendema-webhook-secret': getWebhookSecret() },
           byEvents: false,
           base64: false,
           events: [
@@ -13911,6 +14002,7 @@ app.post('/api/evolution/register-webhook', async (req, res) => {
 
 async function ensureEvolutionWebhookRegistered(preferredUrl?: string): Promise<void> {
   try {
+    if (process.env.DISABLE_WEBHOOK_REGISTRATION === 'true') return;
     if (!appConfig.evolution.serverUrl || !appConfig.evolution.apiKey) return;
     const baseUrl = appConfig.evolution.serverUrl.replace(/\/$/, '');
     const instance = appConfig.evolution.instance;
@@ -13922,12 +14014,14 @@ async function ensureEvolutionWebhookRegistered(preferredUrl?: string): Promise<
     }).catch(() => null);
 
     let isEnabled = false;
+    let hasSecret = false;
     let registeredUrl = '';
     let registeredEvents: string[] = [];
     if (findRes && findRes.ok) {
       const data = await findRes.json().catch(() => null);
       isEnabled = Boolean(data?.enabled);
       registeredUrl = data?.url || '';
+      hasSecret = data?.headers?.['x-vendema-webhook-secret'] === getWebhookSecret();
       registeredEvents = Array.isArray(data?.events) ? data.events : [];
     }
 
@@ -13948,7 +14042,7 @@ async function ensureEvolutionWebhookRegistered(preferredUrl?: string): Promise<
     ).trim();
 
     const targetUrl = configuredWebhook;
-    if (isEnabled && registeredUrl === targetUrl && hasAllEvents) {
+    if (isEnabled && registeredUrl === targetUrl && hasAllEvents && hasSecret) {
       console.log(`[Webhook]: Webhook ya registrado y activo en Evolution API (${targetUrl})`);
       return;
     }
@@ -13963,6 +14057,7 @@ async function ensureEvolutionWebhookRegistered(preferredUrl?: string): Promise<
         webhook: {
           enabled: true,
           url: targetUrl,
+          headers: { 'x-vendema-webhook-secret': getWebhookSecret() },
           byEvents: false,
           base64: false,
           events: requiredEvents,
@@ -13979,10 +14074,20 @@ async function ensureEvolutionWebhookRegistered(preferredUrl?: string): Promise<
   }
 }
 
+const PROXY_IMAGE_HOSTS = ['whatsapp.net', 'fbcdn.net', 'cdninstagram.com', 'todolapto.com.do', 'todolapto.com'];
+function isAllowedProxyImageUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && !u.port && PROXY_IMAGE_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h));
+  } catch {
+    return false;
+  }
+}
+
 // Image Proxy endpoint to avoid browser 403 Forbidden issues on external CDNs (WhatsApp / Meta / Odoo)
 app.get('/api/proxy-image', async (req, res) => {
   const targetUrl = req.query.url as string;
-  if (!targetUrl || !targetUrl.startsWith('http')) {
+  if (typeof targetUrl !== 'string' || !isAllowedProxyImageUrl(targetUrl)) {
     return res.status(400).send('URL requerida');
   }
 
@@ -13991,6 +14096,7 @@ app.get('/api/proxy-image', async (req, res) => {
     const timeout = setTimeout(() => controller.abort(), 4000);
 
     const upstream = await fetch(targetUrl, {
+      redirect: 'error',
       signal: controller.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -14004,6 +14110,7 @@ app.get('/api/proxy-image', async (req, res) => {
     }
 
     const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+    if (!/^image\/(jpeg|png|webp|gif|avif)/i.test(contentType)) return res.status(204).end();
     const buffer = await upstream.arrayBuffer();
     res.setHeader('Content-Type', contentType);
     res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -14227,7 +14334,7 @@ async function startServer() {
             }
             let updated = false;
             for (const conv of conversations) {
-              const phoneDigits = String(conv.phone || '').replace(/\D/g, '');
+              const phoneDigits = String(conv.customerPhone || '').replace(/\D/g, '');
               if (
                 pausedKeys.includes(conv.sessionId) ||
                 (phoneDigits && pausedKeys.includes(phoneDigits))
@@ -14261,6 +14368,11 @@ async function startServer() {
     registerBackgroundInterval(() => {
       syncEvolutionChats().catch(() => {});
     }, 3000);
+
+    // Self-heal the webhook registration so real-time delivery never depends on a single boot attempt
+    registerBackgroundInterval(() => {
+      ensureEvolutionWebhookRegistered().catch(() => {});
+    }, 1000 * 60 * 10);
 
     // 3. Odoo Inventory: Synchronized every 30 minutes
     registerBackgroundInterval(() => {

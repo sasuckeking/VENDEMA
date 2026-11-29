@@ -23,54 +23,12 @@ import {
   Terminal
 } from 'lucide-react';
 import type { UserAccount, UserRole } from '../types';
-import { 
-  loadUsersFromSupabase, 
-  autoSyncUserToSupabase, 
-  deleteUserFromSupabase, 
-  syncAllUsersToSupabase,
-  getSupabaseSchemaSql 
-} from '../utils/supabaseService';
+import { getSupabaseSchemaSql } from '../utils/supabaseService';
 
 interface UsersViewProps {
   currentUser: UserAccount;
   onLogout?: () => void;
 }
-
-const DEFAULT_FALLBACK_USERS: UserAccount[] = [
-  {
-    id: 'usr_super_nelson',
-    nombre: 'Nelson',
-    username: 'nelson',
-    password: 'elmejor19',
-    whatsapp: '18496260800',
-    role: 'super_admin',
-    activo: true,
-    createdBy: 'system',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'usr_dueno_negocio',
-    nombre: 'Dueño Todo Lapto',
-    username: 'dueno',
-    password: 'dueno123',
-    whatsapp: '18094228738',
-    role: 'dueno',
-    activo: true,
-    createdBy: 'nelson',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'usr_empleado_ventas',
-    nombre: 'Asesor de Ventas',
-    username: 'empleado',
-    password: 'empleado123',
-    whatsapp: '18492588738',
-    role: 'empleado',
-    activo: true,
-    createdBy: 'nelson',
-    createdAt: new Date().toISOString(),
-  },
-];
 
 export const UsersView: React.FC<UsersViewProps> = ({ currentUser, onLogout }) => {
   const [users, setUsers] = useState<UserAccount[]>([]);
@@ -107,63 +65,12 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser, onLogout }) =
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
-      let apiUsers: UserAccount[] = [];
-      try {
-        const token = localStorage.getItem('vendema_auth_token');
-        const res = await fetch('/api/users', {
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
-        const contentType = res.headers.get('content-type') || '';
-        if (res.ok && contentType.includes('application/json')) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.users)) {
-            apiUsers = data.users;
-          }
-        }
-      } catch {}
-
-      const supaUsers = await loadUsersFromSupabase();
-      let localStored: UserAccount[] = [];
-      try {
-        const raw = localStorage.getItem('vendema_local_users');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) localStored = parsed;
-        }
-      } catch {}
-
-      const mergedMap = new Map<string, UserAccount>();
-
-      // Fallback base según rol
-      const fallbackBase = isSuperAdmin
-        ? DEFAULT_FALLBACK_USERS
-        : DEFAULT_FALLBACK_USERS.filter(
-            u =>
-              u.role !== 'super_admin' &&
-              (u.username.toLowerCase() === currentUser.username.toLowerCase() || u.id === currentUser.id)
-          );
-
-      for (const u of fallbackBase) {
-        mergedMap.set(u.username.toLowerCase(), { ...u });
+      const res = await fetch('/api/users');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success || !Array.isArray(data.users)) {
+        throw new Error(data?.message || 'El servidor no respondió.');
       }
-      for (const u of localStored) {
-        if (!u.username) continue;
-        if (!isSuperAdmin && u.role === 'super_admin') continue;
-        mergedMap.set(u.username.toLowerCase(), { ...mergedMap.get(u.username.toLowerCase()), ...u });
-      }
-      for (const u of supaUsers) {
-        if (!u.username) continue;
-        if (!isSuperAdmin && u.role === 'super_admin') continue;
-        mergedMap.set(u.username.toLowerCase(), { ...mergedMap.get(u.username.toLowerCase()), ...u });
-      }
-      for (const u of apiUsers) {
-        if (!u.username) continue;
-        if (!isSuperAdmin && u.role === 'super_admin') continue;
-        const existing = mergedMap.get(u.username.toLowerCase());
-        mergedMap.set(u.username.toLowerCase(), { ...existing, ...u, password: existing?.password || u.password });
-      }
-
-      let finalUsers = Array.from(mergedMap.values());
+      let finalUsers: UserAccount[] = data.users;
 
       // 1. EL ADMIN NADIE LO PUEDE VER: Ocultar completamente cuentas super_admin a no-administradores
       if (!isSuperAdmin) {
@@ -184,9 +91,6 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser, onLogout }) =
       }
 
       setUsers(finalUsers);
-      try {
-        localStorage.setItem('vendema_local_users', JSON.stringify(finalUsers));
-      } catch {}
     } catch (err: any) {
       setErrorMessage('Error al cargar la lista de usuarios: ' + err.message);
     } finally {
@@ -202,12 +106,8 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser, onLogout }) =
     setIsSyncingSupabase(true);
     setErrorMessage(null);
     try {
-      const res = await syncAllUsersToSupabase(users);
-      if (res.error) {
-        setSuccessToast(`Usuarios respaldados en la nube (${res.synced}). Ejecuta el "Script SQL Tabla Usuarios" en Supabase para activar la tabla dedicada 'usuarios'.`);
-      } else {
-        setSuccessToast(`¡${res.synced} usuarios sincronizados directamente en la tabla 'usuarios' de Supabase!`);
-      }
+      await fetchUsers(); // the server synchronizes with Supabase on this request
+      setSuccessToast('Usuarios sincronizados con Supabase.');
     } catch (err: any) {
       setErrorMessage(err.message);
     } finally {
@@ -274,45 +174,13 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser, onLogout }) =
           createdAt: new Date().toISOString(),
         };
 
-        // 1. Try Backend API
-        try {
-          const token = localStorage.getItem('vendema_auth_token');
-          const res = await fetch('/api/users', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
-            body: JSON.stringify({
-              nombre: newUserObj.nombre,
-              username: newUserObj.username,
-              password: newUserObj.password,
-              whatsapp: newUserObj.whatsapp,
-              role: newUserObj.role,
-              createdBy: newUserObj.createdBy,
-            }),
-          });
-          const ct = res.headers.get('content-type') || '';
-          if (ct.includes('application/json')) {
-            const data = await res.json();
-            if (!res.ok && data.message) {
-              throw new Error(data.message);
-            }
-            if (data.user?.id) {
-              newUserObj.id = data.user.id;
-            }
-          }
-        } catch (apiErr: any) {
-          if (apiErr.message?.includes('ya existe')) throw apiErr;
-        }
-
-        // 2. Sync to Supabase & LocalStorage directly as well
-        const updatedList = [...users.filter(u => u.username.toLowerCase() !== cleanU), newUserObj];
-        setUsers(updatedList);
-        try {
-          localStorage.setItem('vendema_local_users', JSON.stringify(updatedList));
-        } catch {}
-        await autoSyncUserToSupabase(newUserObj, updatedList);
+        const res = await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newUserObj),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success) throw new Error(data?.message || 'No se pudo crear el usuario.');
 
         setSuccessToast(`Usuario ${newUserObj.nombre} (@${newUserObj.username}) creado y sincronizado con Supabase.`);
         setIsModalOpen(false);
@@ -327,30 +195,19 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser, onLogout }) =
           ...(formPassword.trim() ? { password: formPassword.trim() } : {}),
         };
 
-        try {
-          const token = localStorage.getItem('vendema_auth_token');
-          await fetch(`/api/users/${selectedUser.id}`, {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
-            body: JSON.stringify({
-              nombre: updatedUserObj.nombre,
-              whatsapp: updatedUserObj.whatsapp,
-              role: updatedUserObj.role,
-              activo: updatedUserObj.activo,
-              ...(formPassword.trim() ? { password: formPassword.trim() } : {}),
-            }),
-          });
-        } catch {}
-
-        const updatedList = users.map(u => (u.id === selectedUser.id || u.username === selectedUser.username ? updatedUserObj : u));
-        setUsers(updatedList);
-        try {
-          localStorage.setItem('vendema_local_users', JSON.stringify(updatedList));
-        } catch {}
-        await autoSyncUserToSupabase(updatedUserObj, updatedList);
+        const res = await fetch(`/api/users/${selectedUser.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nombre: updatedUserObj.nombre,
+            whatsapp: updatedUserObj.whatsapp,
+            role: updatedUserObj.role,
+            activo: updatedUserObj.activo,
+            ...(formPassword.trim() ? { password: formPassword.trim() } : {}),
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success) throw new Error(data?.message || 'No se pudo actualizar el usuario.');
 
         setSuccessToast(`Usuario ${updatedUserObj.nombre} actualizado y sincronizado con Supabase.`);
         setIsModalOpen(false);
@@ -388,17 +245,10 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUser, onLogout }) =
     }
 
     try {
-      const token = localStorage.getItem('vendema_auth_token');
-      await fetch(`/api/users/${u.id}`, {
-        method: 'DELETE',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      }).catch(() => {});
-      const remaining = users.filter(item => item.id !== u.id && item.username !== u.username);
-      setUsers(remaining);
-      try {
-        localStorage.setItem('vendema_local_users', JSON.stringify(remaining));
-      } catch {}
-      await deleteUserFromSupabase(u, remaining);
+      const res = await fetch(`/api/users/${u.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'No se pudo eliminar el usuario.');
+      setUsers(users.filter(item => item.id !== u.id));
 
       setSuccessToast(`Usuario @${u.username} eliminado de forma permanente.`);
       setTimeout(() => setSuccessToast(null), 3500);

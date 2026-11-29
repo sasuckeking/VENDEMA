@@ -14,11 +14,22 @@ if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
         if (token && !headers.has('Authorization')) {
           headers.set('Authorization', `Bearer ${token}`);
         }
-        return originalFetch(input, {
+        const response = await originalFetch(input, {
           ...init,
           headers,
           credentials: init?.credentials || 'same-origin',
         });
+        // Only if the token that was rejected is still the current one (a fresh login may have replaced it)
+        if (
+          response.status === 401 &&
+          !urlStr.startsWith('/api/auth/') &&
+          token === localStorage.getItem('vendema_auth_token')
+        ) {
+          localStorage.removeItem('vendema_auth_user');
+          localStorage.removeItem('vendema_auth_token');
+          window.dispatchEvent(new Event('vendema:unauthorized'));
+        }
+        return response;
       }
       return originalFetch(input, init);
     };

@@ -122,6 +122,7 @@ export interface WhatsAppStatusItem {
 export interface ChatMessage {
   id: string;
   evolutionMessageId?: string;
+  clientId?: string;
   sender: 'customer' | 'assistant' | 'agent' | 'admin';
   type: 'text' | 'image' | 'audio' | 'video' | 'document' | 'location' | 'sticker';
   content: string;

@@ -1389,7 +1389,9 @@ function getSupabaseClient(url, anonKey) {
   const envUrl = typeof process !== "undefined" && process.env ? process.env.SUPABASE_URL : "";
   const envKey = typeof process !== "undefined" && process.env ? process.env.SUPABASE_ANON_KEY : "";
   const targetUrl = (url || currentUrl || envUrl || DEFAULT_SUPABASE_URL).trim();
-  const targetKey = (anonKey || currentKey || envKey || DEFAULT_SUPABASE_ANON_KEY).trim();
+  const serviceKey = typeof process !== "undefined" && process.env ? process.env.SUPABASE_SERVICE_ROLE_KEY : "";
+  const ownUrl = targetUrl === DEFAULT_SUPABASE_URL;
+  const targetKey = (ownUrl && serviceKey || anonKey || currentKey || envKey || DEFAULT_SUPABASE_ANON_KEY).trim();
   if (!targetUrl || !targetKey) {
     return null;
   }
@@ -1514,12 +1516,7 @@ CREATE INDEX IF NOT EXISTS idx_feriados_fecha_efec ON public.calendario_feriados
 
 ALTER TABLE public.calendario_feriados ENABLE ROW LEVEL SECURITY;
 
-DO $$ 
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a calendario_feriados') THEN
-        CREATE POLICY "Permitir todo a calendario_feriados" ON public.calendario_feriados FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-END $$;
+DROP POLICY IF EXISTS "Permitir todo a calendario_feriados" ON public.calendario_feriados;
 
 -- Insertar feriados oficiales de Rep\xFAblica Dominicana (${years.join(", ")}) sin sobrescribir cambios existentes
 INSERT INTO public.calendario_feriados (feriado_id, anio, nombre, fecha_original, dia_original, estado, fecha_efectiva, movido_a_fecha, es_personalizado, nota)
@@ -1555,12 +1552,7 @@ CREATE INDEX IF NOT EXISTS idx_usuarios_username ON public.usuarios(username);
 CREATE INDEX IF NOT EXISTS idx_usuarios_role ON public.usuarios(role);
 
 -- Insertar usuarios iniciales por defecto (sin sobrescribir si ya existen)
-INSERT INTO public.usuarios (user_id, nombre, username, password, whatsapp, role, activo)
-VALUES
-    ('usr_super_nelson', 'Nelson', 'nelson', 'elmejor19', '18496260800', 'super_admin', TRUE),
-    ('usr_dueno_negocio', 'Due\xF1o Todo Lapto', 'dueno', 'dueno123', '18094228738', 'dueno', TRUE),
-    ('usr_empleado_ventas', 'Asesor de Ventas', 'empleado', 'empleado123', '18492588738', 'empleado', TRUE)
-ON CONFLICT (username) DO NOTHING;
+-- Los usuarios se crean desde el CRM; nunca se siembran contrase\xF1as por SQL
 
 -- 2. Tabla de Configuraci\xF3n Global del Sistema y Credenciales
 CREATE TABLE IF NOT EXISTS public.configuracion_sistema (
@@ -1695,7 +1687,7 @@ CREATE TABLE IF NOT EXISTS public.cerebro_ia_aprendizajes (
 -- 9. Tabla del Calendario Oficial de Feriados de Rep\xFAblica Dominicana (Ley 139-97)
 ${holidaysSql}
 
--- Habilitar RLS (Seguridad a Nivel de Filas) con Pol\xEDticas de Lectura/Escritura para Anon Key
+-- Habilitar RLS (Seguridad a Nivel de Filas) cerrada a la clave p\xFAblica (anon)
 ALTER TABLE public.usuarios ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.configuracion_sistema ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.catalogo_productos ENABLE ROW LEVEL SECURITY;
@@ -1705,33 +1697,15 @@ ALTER TABLE public.conversaciones_todolapto ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.recordatorios_seguimiento ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cerebro_ia_aprendizajes ENABLE ROW LEVEL SECURITY;
 
-DO $$ 
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a usuarios') THEN
-        CREATE POLICY "Permitir todo a usuarios" ON public.usuarios FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a configuracion_sistema') THEN
-        CREATE POLICY "Permitir todo a configuracion_sistema" ON public.configuracion_sistema FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a catalogo_productos') THEN
-        CREATE POLICY "Permitir todo a catalogo_productos" ON public.catalogo_productos FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a pedidos') THEN
-        CREATE POLICY "Permitir todo a pedidos" ON public.pedidos FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a contactos_whatsapp') THEN
-        CREATE POLICY "Permitir todo a contactos_whatsapp" ON public.contactos_whatsapp FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a conversaciones_todolapto') THEN
-        CREATE POLICY "Permitir todo a conversaciones_todolapto" ON public.conversaciones_todolapto FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a recordatorios_seguimiento') THEN
-        CREATE POLICY "Permitir todo a recordatorios_seguimiento" ON public.recordatorios_seguimiento FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Permitir todo a cerebro_ia_aprendizajes') THEN
-        CREATE POLICY "Permitir todo a cerebro_ia_aprendizajes" ON public.cerebro_ia_aprendizajes FOR ALL USING (true) WITH CHECK (true);
-    END IF;
-END $$;
+-- Sin pol\xEDticas: solo el servidor (SUPABASE_SERVICE_ROLE_KEY) puede leer o escribir
+DROP POLICY IF EXISTS "Permitir todo a usuarios" ON public.usuarios;
+DROP POLICY IF EXISTS "Permitir todo a configuracion_sistema" ON public.configuracion_sistema;
+DROP POLICY IF EXISTS "Permitir todo a catalogo_productos" ON public.catalogo_productos;
+DROP POLICY IF EXISTS "Permitir todo a pedidos" ON public.pedidos;
+DROP POLICY IF EXISTS "Permitir todo a contactos_whatsapp" ON public.contactos_whatsapp;
+DROP POLICY IF EXISTS "Permitir todo a conversaciones_todolapto" ON public.conversaciones_todolapto;
+DROP POLICY IF EXISTS "Permitir todo a recordatorios_seguimiento" ON public.recordatorios_seguimiento;
+DROP POLICY IF EXISTS "Permitir todo a cerebro_ia_aprendizajes" ON public.cerebro_ia_aprendizajes;
 `;
 }
 async function loadUsersFromSupabase(url, anonKey) {
@@ -2670,7 +2644,8 @@ process.on("beforeExit", (code) => {
   console.log(`[Process BeforeExit] Event loop is empty! code: ${code}`);
 });
 var app = express();
-app.set("trust proxy", true);
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
 var rawPort = process.env.PORT;
 var isNumericPort = rawPort && !isNaN(Number(rawPort));
 var PORT = isNumericPort ? Number(rawPort) : rawPort || 3e3;
@@ -2678,16 +2653,17 @@ app.use(express.json({ limit: "35mb" }));
 app.use(express.urlencoded({ extended: true, limit: "35mb" }));
 app.use((req, res, next) => {
   if (req.path !== "/health" && req.path !== "/ready" && req.path !== "/ping") {
-    console.log(`[HTTP ${req.method}] ${req.url} (Host: ${req.headers.host || "unknown"})`);
+    console.log(`[HTTP ${req.method}] ${req.path} (Host: ${req.headers.host || "unknown"})`);
   }
   next();
 });
 var ALLOWED_CORS_ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (!origin) {
-    res.header("Access-Control-Allow-Origin", "*");
-  } else if (ALLOWED_CORS_ORIGINS.length === 0 || ALLOWED_CORS_ORIGINS.includes(origin) || origin.includes(".run.app") || origin.includes("todolapto.com") || origin.includes("localhost") || origin.includes("127.0.0.1")) {
+  res.header("X-Content-Type-Options", "nosniff");
+  res.header("X-Frame-Options", "SAMEORIGIN");
+  res.header("Referrer-Policy", "same-origin");
+  if (origin && ALLOWED_CORS_ORIGINS.includes(origin)) {
     res.header("Access-Control-Allow-Origin", origin);
     res.header("Access-Control-Allow-Credentials", "true");
     res.header("Vary", "Origin");
@@ -2725,6 +2701,32 @@ app.get(["/ready", "/api/ready"], (_req, res) => {
     timestamp: (/* @__PURE__ */ new Date()).toISOString()
   });
 });
+var PUBLIC_API_PATHS = /* @__PURE__ */ new Set([
+  "/health",
+  "/ready",
+  "/auth/login",
+  "/auth/me",
+  "/auth/logout",
+  "/webhook",
+  "/webhook/evolution",
+  "/system/time-status"
+]);
+var ADMIN_API_PATTERN = /^\/(users|supabase|odoo\/test-connection|evolution\/(logout|restart|register-webhook|test-connection)|ai\/(save-credentials|test-provider)|holidays\/(sql|sync-supabase)|system\/(queue|locks|time-sync|time-reset)|admin\/bot-audit-log\/clear)(\/|$)/;
+app.use("/api", (req, res, next) => {
+  const apiPath = req.path.toLowerCase().replace(/\/+$/, "");
+  if (PUBLIC_API_PATHS.has(apiPath)) return next();
+  const verified = verifySignedSessionToken(extractTokenFromRequest(req));
+  const user = verified.valid ? systemUsers.find((u) => u.id === verified.userId && u.activo) : void 0;
+  if (!user) {
+    return res.status(401).json({ success: false, message: "Sesi\xF3n no v\xE1lida o expirada. Inicia sesi\xF3n." });
+  }
+  const isTimeRead = req.method === "GET" && apiPath.startsWith("/system/time");
+  if (user.role === "empleado" && ADMIN_API_PATTERN.test(apiPath) && !isTimeRead) {
+    return res.status(403).json({ success: false, message: "No tienes permisos para esta acci\xF3n." });
+  }
+  req.currentUser = user;
+  next();
+});
 var sseClients = /* @__PURE__ */ new Set();
 function broadcastEvent(eventType, payload) {
   const safePayload = eventType === "config_updated" && payload ? getPublicMaskedConfig(payload) : payload;
@@ -2741,14 +2743,26 @@ function broadcastEvent(eventType, payload) {
 }
 app.get("/api/events", (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders?.();
-  res.write(`data: ${JSON.stringify({ type: "connected", timestamp: (/* @__PURE__ */ new Date()).toISOString() })}
+  res.write(`retry: 2000
+data: ${JSON.stringify({ type: "connected", timestamp: (/* @__PURE__ */ new Date()).toISOString() })}
 
 `);
   sseClients.add(res);
+  const token = extractTokenFromRequest(req);
+  const heartbeat = setInterval(() => {
+    const v = verifySignedSessionToken(token);
+    if (!v.valid || !systemUsers.some((u) => u.id === v.userId && u.activo)) {
+      res.end();
+      return;
+    }
+    res.write(": ping\n\n");
+  }, 2e4);
   req.on("close", () => {
+    clearInterval(heartbeat);
     sseClients.delete(res);
   });
 });
@@ -2833,14 +2847,14 @@ var appConfig = {
     url: process.env.ODOO_URL || "https://todolapto.com.do/jsonrpc",
     db: process.env.ODOO_DB || "odoo",
     uid: process.env.ODOO_UID ? Number(process.env.ODOO_UID) : 22,
-    apiKey: process.env.ODOO_API_KEY || "1dffd1433a7f49b6ec715fddf766c67f08f57c41",
+    apiKey: process.env.ODOO_API_KEY || "",
     connected: true,
     lastSync: (/* @__PURE__ */ new Date()).toISOString()
   },
   evolution: {
     serverUrl: process.env.EVOLUTION_SERVER_URL || "https://evolution-evolution-api.blrfh6.easypanel.host",
     instance: process.env.EVOLUTION_INSTANCE || "todolapto",
-    apiKey: process.env.EVOLUTION_API_KEY || "9C4281C5F9A2-4C50-BAD6-20329BDC634A",
+    apiKey: process.env.EVOLUTION_API_KEY || "",
     teamPhone: process.env.EVOLUTION_TEAM_PHONE || "18492588738",
     adminPhone: process.env.EVOLUTION_ADMIN_PHONE || "18496260800",
     connected: true
@@ -2973,7 +2987,7 @@ function loadPersistedConfig() {
       }
       if (saved.evolution) {
         const rawSavedEvoKey = !isMaskedSecret2(saved.evolution.apiKey) ? String(saved.evolution.apiKey || "").trim() : "";
-        const effectiveEvoKey = !rawSavedEvoKey || rawSavedEvoKey === "52700613C062-421C-B800-FBC560B54BB4" ? process.env.EVOLUTION_API_KEY || "9C4281C5F9A2-4C50-BAD6-20329BDC634A" : rawSavedEvoKey;
+        const effectiveEvoKey = !rawSavedEvoKey || rawSavedEvoKey === "52700613C062-421C-B800-FBC560B54BB4" ? process.env.EVOLUTION_API_KEY || "" : rawSavedEvoKey;
         let effectiveServerUrl = (saved.evolution.serverUrl || "").trim();
         if (!effectiveServerUrl || /\.supabase\.co/i.test(effectiveServerUrl)) {
           effectiveServerUrl = process.env.EVOLUTION_SERVER_URL || "https://evolution-evolution-api.blrfh6.easypanel.host";
@@ -3034,7 +3048,21 @@ function savePersistedConfig(persistToEnv = false) {
 loadPersistedConfig();
 var USERS_FILE_PATH = path.join(__dirname, ".vendema-users.json");
 var USERS_FALLBACK_PATH = path.join(process.cwd(), ".vendema-users.json");
-var SESSION_SECRET = process.env.SESSION_SECRET || crypto.createHash("sha256").update(`vendema-crm-session-secret-${appConfig.odoo?.db || "odoo"}-${__dirname}`).digest("hex");
+function loadSessionSecret() {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32) return process.env.SESSION_SECRET;
+  const file = path.join(__dirname, ".vendema-session-secret.json");
+  try {
+    fs.writeFileSync(file, JSON.stringify({ secret: crypto.randomBytes(48).toString("hex") }), { flag: "wx", mode: 384 });
+  } catch {
+  }
+  try {
+    const { secret } = JSON.parse(fs.readFileSync(file, "utf-8"));
+    if (typeof secret === "string" && secret.length >= 32) return secret;
+  } catch {
+  }
+  return crypto.randomBytes(48).toString("hex");
+}
+var SESSION_SECRET = loadSessionSecret();
 var SESSION_TTL_MS = 24 * 60 * 60 * 1e3;
 function isPasswordHashed(pw) {
   return Boolean(pw && pw.startsWith("scrypt$"));
@@ -3071,6 +3099,7 @@ function verifyUserPassword(plainInput, storedPassword) {
   return { valid: matched, needsMigration: matched };
 }
 var activeSessionsMap = /* @__PURE__ */ new Map();
+var revokedSessions = /* @__PURE__ */ new Set();
 var loginRateLimitMap = /* @__PURE__ */ new Map();
 function createSignedSessionToken(user) {
   const sessionId = crypto.randomBytes(12).toString("hex");
@@ -3112,19 +3141,8 @@ function verifySignedSessionToken(rawToken) {
       activeSessionsMap.delete(sessionId);
       return { valid: false, expired: true };
     }
+    if (revokedSessions.has(sessionId)) return { valid: false };
     return { valid: true, userId, role, sessionId };
-  }
-  const legacyMatch = clean.match(/^vendema_tk_(usr_[a-zA-Z0-9_]+)_(\d+)$/);
-  if (legacyMatch) {
-    const [, userId, tsStr] = legacyMatch;
-    const issuedAt = Number(tsStr);
-    if (issuedAt && Date.now() - issuedAt > SESSION_TTL_MS) {
-      return { valid: false, expired: true };
-    }
-    const u = systemUsers.find((usr) => usr.id === userId && usr.activo);
-    if (u) {
-      return { valid: true, userId: u.id, role: u.role };
-    }
   }
   return { valid: false };
 }
@@ -3163,7 +3181,7 @@ function setSessionCookie(res, token, req) {
 function clearSessionCookie(res) {
   res.setHeader("Set-Cookie", "vendema_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
 }
-function requireSessionRole(allowedRoles, enforceStrict = false) {
+function requireSessionRole(allowedRoles, enforceStrict = true) {
   return (req, res, next) => {
     const token = extractTokenFromRequest(req);
     if (!token) {
@@ -3186,8 +3204,7 @@ function requireSessionRole(allowedRoles, enforceStrict = false) {
       });
     }
     const user = systemUsers.find((u) => u.id === verified.userId && u.activo);
-    const effectiveRole = user?.role || verified.role;
-    if (effectiveRole && !allowedRoles.includes(effectiveRole)) {
+    if (!user || !allowedRoles.includes(user.role)) {
       return res.status(403).json({
         success: false,
         message: "No tienes permisos suficientes para realizar esta acci\xF3n administrativa."
@@ -3197,64 +3214,26 @@ function requireSessionRole(allowedRoles, enforceStrict = false) {
     next();
   };
 }
-var DEFAULT_USERS = [
+var DEFAULT_USERS = (process.env.VENDEMA_ADMIN_PASSWORD || "").length >= 10 ? [
   {
     id: "usr_super_nelson",
     nombre: "Nelson",
     username: "nelson",
-    password: hashUserPassword("elmejor19"),
+    password: hashUserPassword(process.env.VENDEMA_ADMIN_PASSWORD),
     whatsapp: "18496260800",
     role: "super_admin",
     activo: true,
     createdBy: "system",
     createdAt: (/* @__PURE__ */ new Date()).toISOString()
-  },
-  {
-    id: "usr_dueno_negocio",
-    nombre: "Due\xF1o Todo Lapto",
-    username: "dueno",
-    password: hashUserPassword("dueno123"),
-    whatsapp: "18094228738",
-    role: "dueno",
-    activo: true,
-    createdBy: "nelson",
-    createdAt: (/* @__PURE__ */ new Date()).toISOString()
-  },
-  {
-    id: "usr_empleado_ventas",
-    nombre: "Asesor de Ventas",
-    username: "empleado",
-    password: hashUserPassword("empleado123"),
-    whatsapp: "18492588738",
-    role: "empleado",
-    activo: true,
-    createdBy: "nelson",
-    createdAt: (/* @__PURE__ */ new Date()).toISOString()
   }
-];
+] : [];
 var systemUsers = [];
 function ensureDefaultUsersPresent() {
   let migratedAny = false;
-  for (const defUser of DEFAULT_USERS) {
-    const idx = systemUsers.findIndex((u) => u.username.toLowerCase() === defUser.username.toLowerCase());
-    if (idx === -1) {
-      if (defUser.username === "nelson") {
-        systemUsers.unshift({ ...defUser });
-      } else {
-        systemUsers.push({ ...defUser });
-      }
-      migratedAny = true;
-    } else if (defUser.username === "nelson") {
-      systemUsers[idx].role = "super_admin";
-      systemUsers[idx].activo = true;
-      if (!systemUsers[idx].password) {
-        systemUsers[idx].password = defUser.password;
-        migratedAny = true;
-      }
-    } else if (!systemUsers[idx].password) {
-      systemUsers[idx].password = defUser.password;
-      migratedAny = true;
-    }
+  const admin = systemUsers.find((u) => u.username.toLowerCase() === "nelson");
+  if (admin) {
+    admin.role = "super_admin";
+    admin.activo = true;
   }
   for (const u of systemUsers) {
     if (u.password && !isPasswordHashed(u.password)) {
@@ -3328,7 +3307,7 @@ async function hydrateAndSyncUsersWithSupabase() {
       }
       ensureDefaultUsersPresent();
     }
-    await syncAllUsersToSupabase(systemUsers, appConfig.supabase?.url, appConfig.supabase?.anonKey);
+    if (systemUsers.length > 0) await syncAllUsersToSupabase(systemUsers, appConfig.supabase?.url, appConfig.supabase?.anonKey);
   } catch (err) {
     console.warn("[Supabase Users Sync Info]:", err.message);
   }
@@ -5623,7 +5602,9 @@ function isDuplicateChatMessage(existingList, newMsg) {
     const normEvoId = normalizeMsgIdKey(m.evolutionMessageId || "");
     if (normNewId && (normNewId === normId || normNewId === normEvoId)) return true;
     if (normNewEvoId && (normNewEvoId === normId || normNewEvoId === normEvoId)) return true;
-    if (m.sender === newMsg.sender && m.type === newMsg.type) {
+    if (normEvoId && normNewEvoId) return false;
+    const sameSide = m.sender === "customer" === (newMsg.sender === "customer");
+    if (sameSide && m.type === newMsg.type) {
       if (newText && (m.content || "").trim() === newText) {
         const mTime = new Date(m.timestamp).getTime();
         if (Math.abs(newTime - mTime) <= 6e4) {
@@ -5982,7 +5963,7 @@ async function syncEvolutionChats(forceWide = false) {
       const parsedMsg = parseSingleEvolutionMessage(rec, pushName);
       if (!parsedMsg) continue;
       let conv = conversations.find(
-        (c) => c.sessionId === canonicalSessionId || c.sessionId === remoteJid || rawAlt && c.sessionId === rawAlt || cleanPhone && cleanPhone.length <= 13 && c.customerPhone === cleanPhone || relatedJidsBySession.get(c.sessionId)?.has(remoteJid) || !isGenericContactName(pushName) && !isGenericContactName(c.customerName) && c.customerName.trim().toLowerCase() === pushName.trim().toLowerCase()
+        (c) => c.sessionId === canonicalSessionId || c.sessionId === remoteJid || rawAlt && c.sessionId === rawAlt || cleanPhone && cleanPhone.length <= 13 && c.customerPhone === cleanPhone || relatedJidsBySession.get(c.sessionId)?.has(remoteJid)
       );
       if (!conv) {
         const odooMatch = findOdooPartnerByPhone(cleanPhone);
@@ -6425,6 +6406,14 @@ function mergeWithLocalMessages(sessionId, evoList, existingList = [], customerP
       }
     }
     if (existingIdx >= 0) {
+      if (localMsg.clientId) {
+        const target = combined[existingIdx];
+        target.clientId = localMsg.clientId;
+        target.sender = localMsg.sender;
+        if (!target.status || target.status === "sending") {
+          target.status = localMsg.status === "delivered" || localMsg.status === "read" ? localMsg.status : "sent";
+        }
+      }
       if (localMsg.quotedMessage && !combined[existingIdx].quotedMessage) {
         combined[existingIdx].quotedMessage = localMsg.quotedMessage;
       }
@@ -6459,7 +6448,7 @@ function mergeWithLocalMessages(sessionId, evoList, existingList = [], customerP
     }
   }
   for (const m of combined) {
-    if (!m.evolutionMessageId && (m.id.startsWith("msg-") || m.id.startsWith("sim-"))) {
+    if (!m.clientId && !m.evolutionMessageId && (m.id.startsWith("msg-") || m.id.startsWith("sim-"))) {
       const key = `${m.sender}::${(m.content || "").trim()}`;
       if (seenConfirmedKeys.has(key)) continue;
     }
@@ -7417,7 +7406,7 @@ function normalizeEvolutionTarget(numberOrJid) {
   }
   return cleanKey ? `${cleanKey}@s.whatsapp.net` : raw;
 }
-async function sendEvolutionMessageWithStatus(numberOrJid, text, delayMs = 1e3, isManualAgent = false) {
+async function sendEvolutionMessageWithStatus(numberOrJid, text, delayMs = 1e3, isManualAgent = false, quoted) {
   if (isWhatsAppGroup(numberOrJid)) {
     console.log(`\u{1F6E1}\uFE0F [Grupo bloqueado]: Env\xEDo a grupo cancelado (${numberOrJid})`);
     return { ok: false, socketClosed: false };
@@ -7431,7 +7420,7 @@ async function sendEvolutionMessageWithStatus(numberOrJid, text, delayMs = 1e3, 
   const dispatchKey = `${cleanTargetKey}::${trimmedText}`;
   const nowMs = Date.now();
   const lastExactTs = recentOutboundDispatches.get(dispatchKey);
-  if (lastExactTs && nowMs - lastExactTs < 6e4) {
+  if (!isManualAgent && lastExactTs && nowMs - lastExactTs < 6e4) {
     console.log(`\u{1F6E1}\uFE0F [Anti-Duplicate]: Mensaje id\xE9ntico ya despachado a ${cleanTargetKey} hace ${Math.round((nowMs - lastExactTs) / 1e3)}s. Cancelando duplicado.`);
     return { ok: true, socketClosed: false };
   }
@@ -7456,7 +7445,13 @@ async function sendEvolutionMessageWithStatus(numberOrJid, text, delayMs = 1e3, 
         body: JSON.stringify({
           number: dispatchTarget,
           text,
-          delay: delayMs
+          delay: delayMs,
+          ...quoted?.id ? {
+            quoted: {
+              key: { id: String(quoted.id).replace(/^evo-/, "") },
+              message: { conversation: quoted.text || "" }
+            }
+          } : {}
         }),
         signal: AbortSignal.timeout(2e4)
       });
@@ -7523,7 +7518,7 @@ async function sendEvolutionMessageWithStatus(numberOrJid, text, delayMs = 1e3, 
         requestPreview: `Destino: ${dispatchTarget} | Intento: ${attempt}/2`,
         error: fetchErr?.message || "Error de red o timeout al despachar a Evolution API"
       });
-      if (attempt === 1) {
+      if (attempt === 1 && !isManualAgent) {
         const reconnected = await ensureEvolutionInstanceConnected();
         if (reconnected) {
           await sleepMs(800);
@@ -7596,7 +7591,7 @@ async function sendEvolutionTypingPresence(conv, durationMs = 3500) {
     responseSnippet: '{"presence":"composing"}'
   });
 }
-async function sendEvolutionMessageToConversation(conv, text, delayMs = 1e3, isManualAgent = false) {
+async function sendEvolutionMessageToConversation(conv, text, delayMs = 1e3, isManualAgent = false, quoted) {
   if (isWhatsAppGroup(conv.sessionId) || isWhatsAppGroup(conv.customerPhone)) {
     console.log(`\u{1F6E1}\uFE0F [Grupo bloqueado]: Env\xEDo a grupo cancelado para sesi\xF3n ${conv.sessionId}`);
     return { ok: false };
@@ -7622,7 +7617,7 @@ async function sendEvolutionMessageToConversation(conv, text, delayMs = 1e3, isM
   }
   const contactKeys = getConversationContactKeys(conv);
   const trimmedText = text.trim();
-  const result = await sendEvolutionMessageWithStatus(primaryTarget, text, delayMs, isManualAgent);
+  const result = await sendEvolutionMessageWithStatus(primaryTarget, text, delayMs, isManualAgent, quoted);
   if (result.ok) {
     if (!isManualAgent) {
       for (const k of contactKeys) {
@@ -8726,7 +8721,7 @@ function buildFiveServiceHealthSnapshot() {
   };
   return [backendProbe, supabaseProbe, evolutionProbe, openaiProbe, odooProbe];
 }
-app.get("/api/system/logs", requireSessionRole(["super_admin"], false), (req, res) => {
+app.get("/api/system/logs", requireSessionRole(["super_admin"], true), (req, res) => {
   const service = req.query.service;
   const status = req.query.status;
   const severity = req.query.severity;
@@ -8812,7 +8807,7 @@ app.get("/api/system/logs", requireSessionRole(["super_admin"], false), (req, re
     diagnostics: diagnosticsPayload
   });
 });
-app.get("/api/system/diagnostics", requireSessionRole(["super_admin"], false), (_req, res) => {
+app.get("/api/system/diagnostics", requireSessionRole(["super_admin"], true), (_req, res) => {
   const activeLocks = getActiveConversationLocks();
   const fiveServices = buildFiveServiceHealthSnapshot();
   const mapProbe = (svcName) => {
@@ -8905,7 +8900,7 @@ app.post("/api/system/queue/clear", (_req, res) => {
     message: "Historial de trabajos fallidos y completados limpiado."
   });
 });
-app.post("/api/system/logs/clear", requireSessionRole(["super_admin"], false), (_req, res) => {
+app.post("/api/system/logs/clear", requireSessionRole(["super_admin"], true), (_req, res) => {
   systemApiLogs.length = 0;
   persistentJobQueue = persistentJobQueue.filter(
     (j) => j.status === "PROCESSING" || j.status === "PENDING" || j.status === "RECEIVED"
@@ -8925,7 +8920,7 @@ app.post("/api/system/logs/clear", requireSessionRole(["super_admin"], false), (
   });
   res.json({ success: true, message: "Registros del sistema vaciados con \xE9xito" });
 });
-app.post("/api/system/logs/test-ping", requireSessionRole(["super_admin"], false), async (_req, res) => {
+app.post("/api/system/logs/test-ping", requireSessionRole(["super_admin"], true), async (_req, res) => {
   const results = { backend: { ok: true, status: 200, durationMs: 1 }, supabase: null, evolution: null, odoo: null, openai: null };
   try {
     const t0 = Date.now();
@@ -9043,7 +9038,7 @@ app.get("/api/config", async (_req, res) => {
   if (!appConfig.evolution.serverUrl || /\.supabase\.co/i.test(appConfig.evolution.serverUrl)) {
     appConfig.evolution.serverUrl = process.env.EVOLUTION_SERVER_URL || "https://evolution-evolution-api.blrfh6.easypanel.host";
     appConfig.evolution.instance = appConfig.evolution.instance || process.env.EVOLUTION_INSTANCE || "todolapto";
-    appConfig.evolution.apiKey = appConfig.evolution.apiKey || process.env.EVOLUTION_API_KEY || "9C4281C5F9A2-4C50-BAD6-20329BDC634A";
+    appConfig.evolution.apiKey = appConfig.evolution.apiKey || process.env.EVOLUTION_API_KEY || "";
   }
   if ((!appConfig.aiProvider?.openaiApiKey || isMaskedSecret2(appConfig.aiProvider.openaiApiKey)) && appConfig.supabase?.url) {
     await hydrateAndSyncFullConfigWithSupabase().catch(() => {
@@ -9146,7 +9141,10 @@ app.post("/api/holidays/overrides", async (req, res) => {
     holidays: getHolidaysWithOverridesForYear(ctx.year, appConfig.holidayOverrides || [])
   });
 });
-app.post("/api/config", requireSessionRole(["super_admin", "dueno", "empleado"], false), async (req, res) => {
+app.post("/api/config", requireSessionRole(["super_admin", "dueno", "empleado"], true), async (req, res) => {
+  if (req.currentUser?.role === "empleado" && Object.keys(req.body || {}).some((k) => k !== "globalAiActive")) {
+    return res.status(403).json({ success: false, message: "Solo un administrador puede cambiar la configuraci\xF3n." });
+  }
   const { globalAiActive, aiProvider, odoo, evolution, supabase, holidayOverrides } = req.body;
   if (globalAiActive !== void 0) {
     appConfig.globalAiActive = Boolean(globalAiActive);
@@ -9466,8 +9464,8 @@ function findMatchingSystemUser(rawIdentifier) {
   });
 }
 app.post("/api/auth/login", async (req, res) => {
-  const { username, password } = req.body;
-  if (!username || !password) {
+  const { username, password } = req.body || {};
+  if (typeof username !== "string" || typeof password !== "string" || !username || !password) {
     return res.status(400).json({ success: false, message: "Ingresa tu nombre de usuario y contrase\xF1a." });
   }
   const clientIp = String(req.ip || req.headers["x-forwarded-for"] || "local").split(",")[0].trim();
@@ -9497,7 +9495,7 @@ app.post("/api/auth/login", async (req, res) => {
     });
     return res.status(401).json({
       success: false,
-      message: !found ? "Nombre de usuario no encontrado." : "Contrase\xF1a incorrecta."
+      message: "Usuario o contrase\xF1a incorrectos."
     });
   }
   if (!found.activo) {
@@ -9542,11 +9540,12 @@ app.post("/api/auth/logout", (req, res) => {
   const verified = verifySignedSessionToken(token);
   if (verified.sessionId) {
     activeSessionsMap.delete(verified.sessionId);
+    revokedSessions.add(verified.sessionId);
   }
   clearSessionCookie(res);
   res.json({ success: true, message: "Sesi\xF3n cerrada correctamente." });
 });
-app.get("/api/users", requireSessionRole(["super_admin", "dueno"], false), async (req, res) => {
+app.get("/api/users", requireSessionRole(["super_admin", "dueno"], true), async (req, res) => {
   await hydrateAndSyncUsersWithSupabase();
   const requester = req.currentUser;
   const isRequesterSuperAdmin = requester?.role === "super_admin";
@@ -9572,7 +9571,7 @@ app.get("/api/users", requireSessionRole(["super_admin", "dueno"], false), async
     total: visibleUsers.length
   });
 });
-app.post("/api/users", requireSessionRole(["super_admin", "dueno"], false), async (req, res) => {
+app.post("/api/users", requireSessionRole(["super_admin", "dueno"], true), async (req, res) => {
   const { nombre, username, password, whatsapp, role } = req.body;
   const requester = req.currentUser;
   const isRequesterSuperAdmin = requester?.role === "super_admin";
@@ -9624,7 +9623,7 @@ app.post("/api/users", requireSessionRole(["super_admin", "dueno"], false), asyn
     user: sanitizeUser(newUser)
   });
 });
-app.put("/api/users/:id", requireSessionRole(["super_admin", "dueno"], false), async (req, res) => {
+app.put("/api/users/:id", requireSessionRole(["super_admin", "dueno"], true), async (req, res) => {
   const { id } = req.params;
   const userIdx = systemUsers.findIndex((u) => u.id === id);
   if (userIdx === -1) {
@@ -9681,7 +9680,7 @@ app.put("/api/users/:id", requireSessionRole(["super_admin", "dueno"], false), a
     user: sanitizeUser(targetUser)
   });
 });
-app.delete("/api/users/:id", requireSessionRole(["super_admin", "dueno"], false), async (req, res) => {
+app.delete("/api/users/:id", requireSessionRole(["super_admin", "dueno"], true), async (req, res) => {
   const { id } = req.params;
   const targetUser = systemUsers.find((u) => u.id === id);
   if (!targetUser) {
@@ -9902,7 +9901,7 @@ app.post("/api/evolution/test-connection", async (req, res) => {
       res.json({
         success: true,
         message: `Conexi\xF3n a Evolution API exitosa (Instancia: ${appConfig.evolution.instance}). ${conversations.length} conversaciones sincronizadas.`,
-        instances: data
+        instances: (Array.isArray(data) ? data : []).map((i) => ({ name: i?.name, connectionStatus: i?.connectionStatus }))
       });
     } else {
       res.json({
@@ -9922,7 +9921,7 @@ app.get("/api/evolution/qrcode", async (req, res) => {
   if (!appConfig.evolution.serverUrl || /\.supabase\.co/i.test(appConfig.evolution.serverUrl)) {
     appConfig.evolution.serverUrl = process.env.EVOLUTION_SERVER_URL || "https://evolution-evolution-api.blrfh6.easypanel.host";
     appConfig.evolution.instance = appConfig.evolution.instance || process.env.EVOLUTION_INSTANCE || "todolapto";
-    appConfig.evolution.apiKey = appConfig.evolution.apiKey || process.env.EVOLUTION_API_KEY || "9C4281C5F9A2-4C50-BAD6-20329BDC634A";
+    appConfig.evolution.apiKey = appConfig.evolution.apiKey || process.env.EVOLUTION_API_KEY || "";
   }
   const { serverUrl, instance, apiKey } = appConfig.evolution;
   const baseUrl = (serverUrl || "").replace(/\/$/, "");
@@ -9983,7 +9982,7 @@ app.get("/api/evolution/qrcode", async (req, res) => {
         pairingCode: null
       });
     }
-    clearAllChatsOnWhatsAppDisconnect(currentState, currentState === "close" || currentState === "logged_out");
+    clearAllChatsOnWhatsAppDisconnect(currentState, currentState === "logged_out");
     const sinceLastConnectCallMs = Date.now() - lastEvolutionConnectCallAt;
     const qrExpiredOrMissing = !evolutionQrCache.qrBase64 || Date.now() - evolutionQrCache.generatedAt > 2e4;
     const shouldRequestNewQr = forceConnect && !evolutionQrCache.ownerJid && qrExpiredOrMissing && sinceLastConnectCallMs > 5e3;
@@ -10071,8 +10070,8 @@ app.post("/api/evolution/logout", async (req, res) => {
       body: createPayload,
       signal: AbortSignal.timeout(8e3)
     }).catch(() => null);
-    if (!createRes || createRes.status === 401 || createRes.status === 403) {
-      const globalKey = process.env.EVOLUTION_GLOBAL_API_KEY || "429683C4C977415CAAFCCE10F7D57E11";
+    if (process.env.EVOLUTION_GLOBAL_API_KEY && (!createRes || createRes.status === 401 || createRes.status === 403)) {
+      const globalKey = process.env.EVOLUTION_GLOBAL_API_KEY || "";
       createRes = await fetch(`${baseUrl}/instance/create`, {
         method: "POST",
         headers: { apikey: globalKey, "Content-Type": "application/json" },
@@ -10196,8 +10195,8 @@ app.get("/api/evolution/media/:messageId", async (req, res) => {
   }
   res.setHeader("Content-Type", media.mimetype);
   res.setHeader("Content-Length", media.buffer.length);
-  res.setHeader("Accept-Ranges", "bytes");
-  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
+  res.setHeader("Cache-Control", "private, max-age=86400");
   res.send(media.buffer);
 });
 function findConversationByAnyId(sessionId) {
@@ -10219,11 +10218,8 @@ app.get("/api/conversations", async (req, res) => {
     await syncEvolutionChats(true).catch(() => {
     });
   } else if (conversations.length === 0 || now - lastEvolutionChatsSync > 15e3) {
-    await syncEvolutionChats(conversations.length === 0).catch(() => {
-    });
-  }
-  if (!appConfig.evolution.connected && evolutionLastKnownState !== "open") {
-    return res.json({ success: true, conversations: [] });
+    const pending = syncEvolutionChats(conversations.length === 0).catch(() => []);
+    if (conversations.length === 0) await pending;
   }
   const ownPhone = (evolutionQrCache.ownerJid || "18094228738").replace(/@.*$/, "").replace(/\D/g, "");
   if (ownPhone) {
@@ -10371,18 +10367,22 @@ app.post("/api/conversations/:sessionId/send", async (req, res) => {
   if (!conv) {
     return res.status(404).json({ success: false, message: "Conversaci\xF3n no encontrada" });
   }
-  const { content, quotedMessage } = req.body;
-  if (!content) {
+  const { content, quotedMessage, clientId } = req.body || {};
+  if (typeof content !== "string" || !content.trim()) {
     return res.status(400).json({ success: false, message: "Contenido requerido" });
   }
+  const localId = typeof clientId === "string" && /^msg-[\w-]{5,60}$/.test(clientId) ? clientId : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const already = conv.messages.find((m) => m.clientId === localId);
+  if (already) return res.json({ success: true, message: already });
   const newMsg = {
-    id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: localId,
+    clientId: localId,
     sender: "agent",
     type: "text",
     content,
     quotedMessage,
     timestamp: (/* @__PURE__ */ new Date()).toISOString(),
-    status: "sent"
+    status: "sending"
   };
   recordLocalMessage(conv.sessionId, newMsg, conv.customerPhone);
   conv.messages.push(newMsg);
@@ -10391,15 +10391,17 @@ app.post("/api/conversations/:sessionId/send", async (req, res) => {
   conv.lastMessageType = "text";
   broadcastEvent("new_message", { sessionId: conv.sessionId, message: newMsg });
   res.json({ success: true, message: newMsg });
-  sendEvolutionMessageToConversation(conv, content, 400, true).then((r) => {
-    if (r.messageId) {
+  broadcastEvent("conversations_update", { count: conversations.length });
+  sendEvolutionMessageToConversation(conv, content, 0, true, quotedMessage).then((r) => {
+    if (r.ok && r.messageId) {
       newMsg.evolutionMessageId = r.messageId;
       newMsg.id = `evo-${r.messageId}`;
-      const contactKeys = getConversationContactKeys(conv);
-      markMessageIdProcessed(r.messageId, contactKeys);
+      markMessageIdProcessed(r.messageId, getConversationContactKeys(conv));
     }
+    newMsg.status = r.ok ? "sent" : "failed";
   }).catch(() => {
-  });
+    newMsg.status = "failed";
+  }).finally(() => broadcastEvent("message_updated", { sessionId: conv.sessionId, message: newMsg }));
 });
 app.post("/api/conversations/:sessionId/send-product", async (req, res) => {
   const { sessionId } = req.params;
@@ -10492,12 +10494,12 @@ app.post("/api/conversations/:sessionId/send-media", async (req, res) => {
   const newMsg = {
     id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     sender: "agent",
-    type: mediaType === "audio" ? "audio" : mediaType === "video" ? "video" : "image",
+    type: mediaType === "audio" ? "audio" : mediaType === "video" ? "video" : mediaType === "document" ? "document" : "image",
     content: caption || (mediaType === "audio" ? "\u{1F3A4} Nota de voz enviada" : mediaType === "video" ? "\u{1F3A5} Video enviado" : "\u{1F4F7} Imagen enviada"),
     mediaUrl: dataUri,
     mediaMimeType: mimeType,
     timestamp: (/* @__PURE__ */ new Date()).toISOString(),
-    status: "sent"
+    status: sentOk ? "sent" : "failed"
   };
   recordLocalMessage(conv.sessionId, newMsg, conv.customerPhone);
   conv.messages.push(newMsg);
@@ -13219,8 +13221,30 @@ Responde \xDANICAMENTE con el objeto JSON.`;
     res.status(500).json({ success: false, message: err?.message || "Error al verificar comprobante con OpenAI" });
   }
 });
+var immediateSyncTimer = null;
+function scheduleImmediateChatSync() {
+  if (immediateSyncTimer) return;
+  immediateSyncTimer = setTimeout(() => {
+    immediateSyncTimer = null;
+    lastEvolutionChatsSync = 0;
+    syncEvolutionChats().catch(() => {
+    });
+  }, 1200);
+}
 var seenWebhookDeliveryIds = /* @__PURE__ */ new Map();
+function getWebhookSecret() {
+  return crypto.createHmac("sha256", appConfig.evolution.apiKey || SESSION_SECRET).update("vendema-webhook-v1").digest("hex");
+}
+function safeEqual(a, b) {
+  if (typeof a !== "string" || !a || !b) return false;
+  const ha = crypto.createHash("sha256").update(a).digest();
+  const hb = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 var handleEvolutionWebhook = async (req, res) => {
+  if (!safeEqual(req.headers["x-vendema-webhook-secret"], getWebhookSecret()) && !safeEqual(req.body?.apikey, appConfig.evolution.apiKey)) {
+    return res.status(401).json({ received: false });
+  }
   res.status(200).json({ received: true });
   const body = req.body || {};
   const rawEvent = (body?.event || body?.type || "").toString().trim().toLowerCase().replace(/[-_]/g, ".");
@@ -13252,7 +13276,33 @@ var handleEvolutionWebhook = async (req, res) => {
         broadcastEvent("evolution_status", { connected: true, state: "open" });
       }
     } else if (newState === "close" || newState === "closed" || newState === "logged_out") {
-      clearAllChatsOnWhatsAppDisconnect("close", true);
+      const unlinked = newState === "logged_out" || Number(body?.data?.statusReason) === 401;
+      clearAllChatsOnWhatsAppDisconnect(newState, unlinked);
+    }
+    return;
+  }
+  if (rawEvent === "messages.update") {
+    const updates = Array.isArray(body?.data) ? body.data : [body?.data];
+    const rank = { sending: 0, failed: 0, sent: 1, delivered: 2, read: 3 };
+    const statusMap = {
+      SERVER_ACK: "sent",
+      DELIVERY_ACK: "delivered",
+      READ: "read",
+      PLAYED: "read"
+    };
+    for (const u of updates) {
+      const id = u?.keyId || u?.key?.id;
+      const status = statusMap[String(u?.status || u?.update?.status || "")];
+      if (!id || !status) continue;
+      for (const conv of conversations) {
+        const msg = conv.messages.find((m) => m.evolutionMessageId === id);
+        if (!msg) continue;
+        if (msg.sender !== "customer" && rank[status] > rank[msg.status || "sending"]) {
+          msg.status = status;
+          broadcastEvent("message_updated", { sessionId: conv.sessionId, message: msg });
+        }
+        break;
+      }
     }
     return;
   }
@@ -13269,7 +13319,9 @@ var handleEvolutionWebhook = async (req, res) => {
   let enqueuedAny = false;
   for (const messageData of rawBatchList) {
     const key = messageData?.key;
-    if (!key || key.fromMe) {
+    if (!key) continue;
+    if (key.fromMe) {
+      scheduleImmediateChatSync();
       continue;
     }
     const messageId = normalizeMsgIdKey(key.id);
@@ -13281,6 +13333,7 @@ var handleEvolutionWebhook = async (req, res) => {
     const msgTimeMs = rawMsgTs > 0 ? rawMsgTs < 1e12 ? rawMsgTs * 1e3 : rawMsgTs : effectiveNowMs;
     if (effectiveNowMs - msgTimeMs > 15 * 60 * 1e3) {
       markMessageIdProcessed(messageId, [key.remoteJid || ""]);
+      scheduleImmediateChatSync();
       continue;
     }
     const now = Date.now();
@@ -13359,7 +13412,7 @@ var handleEvolutionWebhook = async (req, res) => {
       details: `Mensaje normalizado (tipo: ${parsedIncoming.type}, texto: "${(parsedIncoming.content || "").slice(0, 80)}")`
     });
     let conv = conversations.find(
-      (c) => c.sessionId === remoteJid || rawAlt && c.sessionId === rawAlt || senderNumber && senderNumber.length <= 12 && c.customerPhone === senderNumber || relatedJidsBySession.get(c.sessionId)?.has(remoteJid) || !isGenericContactName(pushName) && !isGenericContactName(c.customerName) && c.customerName.trim().toLowerCase() === pushName.trim().toLowerCase()
+      (c) => c.sessionId === remoteJid || rawAlt && c.sessionId === rawAlt || senderNumber && senderNumber.length <= 12 && c.customerPhone === senderNumber || relatedJidsBySession.get(c.sessionId)?.has(remoteJid)
     );
     const canonicalNewJid = senderNumber && senderNumber.length >= 10 && senderNumber.length <= 12 ? `${senderNumber}@s.whatsapp.net` : remoteJid;
     if (!conv) {
@@ -13367,7 +13420,7 @@ var handleEvolutionWebhook = async (req, res) => {
         sessionId: canonicalNewJid,
         customerPhone: senderNumber,
         customerName: pushName,
-        aiEnabled: true,
+        aiEnabled: ![canonicalNewJid, remoteJid, senderNumber].some((k) => k && aiEnabledBySession.get(k) === false),
         unreadCount: 1,
         lastTimestamp: parsedIncoming.timestamp,
         lastMessagePreview: parsedIncoming.content,
@@ -13388,13 +13441,13 @@ var handleEvolutionWebhook = async (req, res) => {
       if (remoteJid) jSet.add(remoteJid);
       if (rawAlt) jSet.add(rawAlt);
       relatedJidsBySession.set(conv.sessionId, jSet);
-      conv.unreadCount += 1;
       conv.lastTimestamp = parsedIncoming.timestamp;
       conv.lastMessagePreview = parsedIncoming.content;
       conv.lastMessageType = parsedIncoming.type;
       if (!isDuplicateChatMessage(conv.messages, parsedIncoming)) {
         hydrateQuotedMessageById(parsedIncoming, conv.messages, conv.customerName || pushName);
         conv.messages.push(parsedIncoming);
+        conv.unreadCount = (conv.unreadCount || 0) + 1;
       }
     }
     recordLocalMessage(conv.sessionId, parsedIncoming, conv.customerPhone);
@@ -13492,6 +13545,7 @@ app.post("/api/evolution/register-webhook", async (req, res) => {
         webhook: {
           enabled: true,
           url: targetWebhookUrl,
+          headers: { "x-vendema-webhook-secret": getWebhookSecret() },
           byEvents: false,
           base64: false,
           events: [
@@ -13524,6 +13578,7 @@ app.post("/api/evolution/register-webhook", async (req, res) => {
 });
 async function ensureEvolutionWebhookRegistered(preferredUrl) {
   try {
+    if (process.env.DISABLE_WEBHOOK_REGISTRATION === "true") return;
     if (!appConfig.evolution.serverUrl || !appConfig.evolution.apiKey) return;
     const baseUrl = appConfig.evolution.serverUrl.replace(/\/$/, "");
     const instance = appConfig.evolution.instance;
@@ -13532,12 +13587,14 @@ async function ensureEvolutionWebhookRegistered(preferredUrl) {
       signal: AbortSignal.timeout(5e3)
     }).catch(() => null);
     let isEnabled = false;
+    let hasSecret = false;
     let registeredUrl = "";
     let registeredEvents = [];
     if (findRes && findRes.ok) {
       const data = await findRes.json().catch(() => null);
       isEnabled = Boolean(data?.enabled);
       registeredUrl = data?.url || "";
+      hasSecret = data?.headers?.["x-vendema-webhook-secret"] === getWebhookSecret();
       registeredEvents = Array.isArray(data?.events) ? data.events : [];
     }
     const requiredEvents = [
@@ -13550,7 +13607,7 @@ async function ensureEvolutionWebhookRegistered(preferredUrl) {
     const hasAllEvents = requiredEvents.every((ev) => registeredEvents.includes(ev));
     const configuredWebhook = (preferredUrl || process.env.EVOLUTION_WEBHOOK_URL || appConfig.evolution.webhookUrl || "https://vendema.site/api/webhook/evolution").trim();
     const targetUrl = configuredWebhook;
-    if (isEnabled && registeredUrl === targetUrl && hasAllEvents) {
+    if (isEnabled && registeredUrl === targetUrl && hasAllEvents && hasSecret) {
       console.log(`[Webhook]: Webhook ya registrado y activo en Evolution API (${targetUrl})`);
       return;
     }
@@ -13564,6 +13621,7 @@ async function ensureEvolutionWebhookRegistered(preferredUrl) {
         webhook: {
           enabled: true,
           url: targetUrl,
+          headers: { "x-vendema-webhook-secret": getWebhookSecret() },
           byEvents: false,
           base64: false,
           events: requiredEvents
@@ -13578,15 +13636,25 @@ async function ensureEvolutionWebhookRegistered(preferredUrl) {
     console.log("[Webhook]: Auto-registro de webhook diferido:", err.message);
   }
 }
+var PROXY_IMAGE_HOSTS = ["whatsapp.net", "fbcdn.net", "cdninstagram.com", "todolapto.com.do", "todolapto.com"];
+function isAllowedProxyImageUrl(raw) {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" && !u.port && PROXY_IMAGE_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith("." + h));
+  } catch {
+    return false;
+  }
+}
 app.get("/api/proxy-image", async (req, res) => {
   const targetUrl = req.query.url;
-  if (!targetUrl || !targetUrl.startsWith("http")) {
+  if (typeof targetUrl !== "string" || !isAllowedProxyImageUrl(targetUrl)) {
     return res.status(400).send("URL requerida");
   }
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4e3);
     const upstream = await fetch(targetUrl, {
+      redirect: "error",
       signal: controller.signal,
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -13598,6 +13666,7 @@ app.get("/api/proxy-image", async (req, res) => {
       return res.status(upstream.status === 403 || upstream.status === 404 ? 204 : upstream.status).end();
     }
     const contentType = upstream.headers.get("content-type") || "image/jpeg";
+    if (!/^image\/(jpeg|png|webp|gif|avif)/i.test(contentType)) return res.status(204).end();
     const buffer = await upstream.arrayBuffer();
     res.setHeader("Content-Type", contentType);
     res.setHeader("Cache-Control", "public, max-age=86400");
@@ -13776,7 +13845,7 @@ async function startServer() {
           }
           let updated = false;
           for (const conv of conversations) {
-            const phoneDigits = String(conv.phone || "").replace(/\D/g, "");
+            const phoneDigits = String(conv.customerPhone || "").replace(/\D/g, "");
             if (pausedKeys.includes(conv.sessionId) || phoneDigits && pausedKeys.includes(phoneDigits)) {
               conv.aiEnabled = false;
               updated = true;
@@ -13803,6 +13872,10 @@ async function startServer() {
       syncEvolutionChats().catch(() => {
       });
     }, 3e3);
+    registerBackgroundInterval(() => {
+      ensureEvolutionWebhookRegistered().catch(() => {
+      });
+    }, 1e3 * 60 * 10);
     registerBackgroundInterval(() => {
       syncOdooInventory().catch(() => {
       });

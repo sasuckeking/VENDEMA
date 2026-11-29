@@ -225,27 +225,15 @@ export const LiveInbox: React.FC<LiveInboxProps> = ({
 
     const deduped: Conversation[] = [];
     const seenPhones = new Set<string>();
-    const seenNames = new Set<string>();
     const seenSessions = new Set<string>();
 
     for (const c of matched) {
       if (seenSessions.has(c.sessionId)) continue;
       const phone = c.customerPhone && c.customerPhone.length <= 12 ? c.customerPhone : '';
-      const isGeneric =
-        !c.customerName ||
-        c.customerName === 'Você' ||
-        c.customerName === 'Cliente' ||
-        c.customerName.startsWith('Cliente +') ||
-        c.customerName.startsWith('WhatsApp #') ||
-        /^\+?\d+$/.test(c.customerName.trim());
-      const nameKey = !isGeneric ? c.customerName.trim().toLowerCase() : '';
-
       if (phone && seenPhones.has(phone)) continue;
-      if (nameKey && seenNames.has(nameKey)) continue;
 
       seenSessions.add(c.sessionId);
       if (phone) seenPhones.add(phone);
-      if (nameKey) seenNames.add(nameKey);
       deduped.push(c);
     }
     return deduped;
@@ -361,8 +349,9 @@ export const LiveInbox: React.FC<LiveInboxProps> = ({
     setReplyingToMessage(null);
     isUserScrolledUpRef.current = false;
     setShowScrollToBottomBtn(false);
-    await onSendMessage(activeConversation.sessionId, text, quotedPayload);
-    scrollToBottom('smooth');
+    const sending = onSendMessage(activeConversation.sessionId, text, quotedPayload);
+    requestAnimationFrame(() => scrollToBottom('auto'));
+    await sending;
   };
 
   // Handle File Upload (Photo / Video / Document)
@@ -818,7 +807,7 @@ export const LiveInbox: React.FC<LiveInboxProps> = ({
                           <span>Prospecto</span>
                         </span>
                       )}
-                      {conv.unreadCount > 0 && (
+                      {conv.unreadCount > 0 && conv.sessionId !== selectedSessionId && (
                         <span className="ml-auto bg-lime-500 text-slate-950 rounded-full px-1.5 py-0.2 text-[9px] font-bold">
                           {conv.unreadCount}
                         </span>
@@ -1048,7 +1037,7 @@ export const LiveInbox: React.FC<LiveInboxProps> = ({
 
               return (
                 <div
-                  key={msg.id}
+                  key={msg.clientId || msg.id}
                   className={`flex flex-col ${
                     isCustomer ? 'items-start' : 'items-end'
                   }`}
@@ -1070,6 +1059,16 @@ export const LiveInbox: React.FC<LiveInboxProps> = ({
                     <span className="tabular-nums" title="Hora de República Dominicana (UTC-4)">
                       {formatDominicanTimeOnly(msg.timestamp)}
                     </span>
+                    {!isCustomer && msg.status && (
+                      <span
+                        title={{ sending: 'Enviando', sent: 'Enviado', delivered: 'Entregado', read: 'Leído', failed: 'No se envió' }[msg.status]}
+                        className={
+                          msg.status === 'failed' ? 'text-rose-400 font-semibold' : msg.status === 'read' ? 'text-sky-400' : 'text-slate-400'
+                        }
+                      >
+                        {{ sending: '🕓', sent: '✓', delivered: '✓✓', read: '✓✓', failed: '⚠ No enviado' }[msg.status]}
+                      </span>
+                    )}
                     <button
                       onClick={() => setReplyingToMessage(msg)}
                       title="Citar y responder a este mensaje"
