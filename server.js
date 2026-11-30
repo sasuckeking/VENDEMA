@@ -11432,6 +11432,11 @@ function resolveCatalogItemAndModelReference(conv, rawUserText, quotedText = "")
         if (isAlphanumericModel) matchedDistinctCode = true;
       }
     }
+    if (p.category === "laptop" && !/\b(cover|carcasa|tapa|bisagra|repuesto|flex|cinta)\b/i.test(combinedSearch)) {
+      score += 5;
+    } else if (/\b(cover|carcasa|tapa|bisagra|repuesto|flex|cinta)\b/i.test(pLower) && !/\b(cover|carcasa|tapa|bisagra|repuesto|flex|cinta)\b/i.test(combinedSearch)) {
+      score -= 6;
+    }
     if (matchedDistinctCode || score >= 8) {
       const catEntry = catalogItems.find((it) => it.product?.id === p.id || it.name.toLowerCase() === pLower);
       modelCodeMatches.push({
@@ -11674,6 +11679,9 @@ Ya le pas\xE9 tu consulta a uno de nuestros *asesores de ventas* \u{1F468}\u200D
 \u{1F449} Por favor comun\xEDcate con el cliente para asistirlo con su solicitud de descuento.`;
     const reply = `\xA1Claro que s\xED${namePart}! \u{1F60A} Ya le pas\xE9 tu solicitud a uno de nuestros *asesores de ventas* \u{1F468}\u200D\u{1F4BC} para que te atienda personalmente por aqu\xED en unos minutos y te ayude con el descuento. \xA1Estamos a tu orden! \u{1F64C}`;
     return { reply, advisorAlertText: alertText };
+  }
+  if (isQuotationOrPurchaseIntent(cleanUserText)) {
+    return null;
   }
   if (resolved?.product && (!isPointerBump || Boolean(qText))) {
     const p = resolved.product;

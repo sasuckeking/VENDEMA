@@ -11249,6 +11249,13 @@ function resolveCatalogItemAndModelReference(
       }
     }
 
+    // Prioritize actual laptops over spare parts/covers ("COVER LENOVO 100E") unless the user specifically asked for a cover/part
+    if (p.category === 'laptop' && !/\b(cover|carcasa|tapa|bisagra|repuesto|flex|cinta)\b/i.test(combinedSearch)) {
+      score += 5;
+    } else if (/\b(cover|carcasa|tapa|bisagra|repuesto|flex|cinta)\b/i.test(pLower) && !/\b(cover|carcasa|tapa|bisagra|repuesto|flex|cinta)\b/i.test(combinedSearch)) {
+      score -= 6;
+    }
+
     if (matchedDistinctCode || score >= 8) {
       const catEntry = catalogItems.find(it => it.product?.id === p.id || it.name.toLowerCase() === pLower);
       modelCodeMatches.push({
@@ -11571,6 +11578,10 @@ function resolveDirectProductSelectionOrDiscountReply(
   }
 
   // Case B: Customer selects or quotes a specific product from the catalog by POSITION ("la última", "la primera", "la segunda"), by NUMBER ("La 8", "#8"), or by model ("lenovo e460")
+  // Never intercept when the customer is requesting a formal Quotation or confirming a Purchase/Order so OpenAI executes Route B (odoo_crear_cotizacion + registrar_pedido)
+  if (isQuotationOrPurchaseIntent(cleanUserText)) {
+    return null;
+  }
   if (resolved?.product && (!isPointerBump || Boolean(qText))) {
     const p = resolved.product;
     const condBadge =
