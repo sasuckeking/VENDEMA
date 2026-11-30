@@ -12268,6 +12268,109 @@ async function processAndExecuteCrmTools(
   // Strip Markdown links [Ver producto](https://...) -> https://... so WhatsApp renders clean clickable URLs
   cleanText = cleanText.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$2');
 
+  // Auto-Create Quotation in Odoo if OpenAI confirmed the order/quotation (e.g. emitted #[ID de cotización]) without wrapping <crm_tools>
+  if (
+    !createdOdooOrderId &&
+    conv &&
+    (/#\[ID(?: de cotizaci[oó]n)?\]/i.test(cleanText) ||
+      /(?:tu pedido est[aá] (?:confirmado|registrado)|queda asegurado y reservado|datos para realizar tu pago)/i.test(
+        cleanText
+      ))
+  ) {
+    const phoneDigits = (conv.customerPhone || '').replace(/\D/g, '');
+    const stdPhone =
+      phoneDigits.length >= 10 && phoneDigits.length <= 13
+        ? phoneDigits.length === 10
+          ? `1${phoneDigits}`
+          : phoneDigits
+        : '';
+    if (stdPhone) {
+      try {
+        const resolvedCtx = resolveCatalogItemAndModelReference(conv, cleanText, '');
+        const matchedProduct =
+          resolvedCtx?.product ||
+          products.find(p => cleanText.toLowerCase().includes(p.name.toLowerCase())) ||
+          products.find(p => p.category === 'laptop' && p.virtual_available > 0) ||
+          products[0];
+
+        const resolvedProductId = matchedProduct?.variantId || matchedProduct?.id || 1042;
+        const rdPriceMatch = cleanText.match(/RD\$\s*([\d,]+)/i);
+        const resolvedPrice =
+          matchedProduct?.list_price ||
+          (rdPriceMatch ? Number(rdPriceMatch[1].replace(/,/g, '')) : 15000);
+        const resolvedProductName = matchedProduct?.name || 'Producto Todo Lapto';
+        const isTransfer = /transferencia|banreservas|popular|bhd/i.test(cleanText);
+        const addrMatch = cleanText.match(/Direcci[oó]n:\s*([^\n]+)/i);
+        const resolvedAddress = addrMatch ? addrMatch[1].trim() : 'Santo Domingo';
+
+        const partnerResult = await findOrCreateOdooCustomerByPhone(stdPhone, conv.customerName);
+        const partnerIdToUse = partnerResult?.id || conv.odooPartnerId || 1;
+        if (partnerResult?.id) {
+          conv.odooPartnerId = partnerResult.id;
+          conv.isOdooClient = true;
+        }
+
+        const orderId = await callOdoo('object', 'execute_kw', [
+          appConfig.odoo.db,
+          appConfig.odoo.uid,
+          appConfig.odoo.apiKey,
+          'sale.order',
+          'create',
+          [
+            {
+              partner_id: partnerIdToUse,
+              origin: `WhatsApp CRM - ${isTransfer ? 'Transferencia' : 'Contra Entrega'}`,
+              note: `<p>WhatsApp CRM | Tel: ${stdPhone} | Dirección: ${resolvedAddress}</p>`,
+              order_line: [
+                [
+                  0,
+                  0,
+                  {
+                    product_id: resolvedProductId,
+                    product_uom_qty: 1,
+                    price_unit: resolvedPrice,
+                    name: resolvedProductName,
+                  },
+                ],
+              ],
+            },
+          ],
+        ]);
+
+        if (typeof orderId === 'number') {
+          createdOdooOrderId = orderId;
+          toolsExecuted.push('odoo_buscar_cliente', 'odoo_crear_cotizacion', 'registrar_pedido', 'notificar_equipo');
+          const autoOrder: SalesOrder = {
+            id: `COT-${orderId}`,
+            odooOrderId: orderId,
+            clientName: conv.customerName || 'Cliente WhatsApp',
+            clientPhone: stdPhone,
+            products: `${resolvedProductName} RD$${resolvedPrice.toLocaleString()}`,
+            totalAmount: resolvedPrice,
+            paymentMethod: isTransfer ? 'transferencia' : 'contra_entrega',
+            status: isTransfer ? 'pendiente' : 'aprobado',
+            address: resolvedAddress,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+          salesOrders.unshift(autoOrder);
+          autoSyncOrderToSupabase(autoOrder, appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {});
+          broadcastEvent('new_order', autoOrder);
+          notifyTechnicianAndTeam(
+            `🔔 *🧾 NUEVA COTIZACIÓN / PEDIDO GENERADO EN ODOO*\n\n` +
+              `👤 Cliente: ${conv.customerName || 'WhatsApp'}\n` +
+              `📱 Teléfono: ${stdPhone}\n` +
+              `💻 Producto: ${resolvedProductName} (RD$${resolvedPrice.toLocaleString()})\n` +
+              `📍 Dirección: ${resolvedAddress}\n` +
+              `🧾 Cotización Odoo: #${orderId}`
+          ).catch(() => {});
+        }
+      } catch (e: any) {
+        console.warn('[Auto Odoo Quotation Fallback Warning]:', e?.message || e);
+      }
+    }
+  }
+
   if (createdOdooOrderId) {
     cleanText = cleanText
       .replace(/#\[ID de cotizaci[oó]n\]/gi, `#${createdOdooOrderId}`)
