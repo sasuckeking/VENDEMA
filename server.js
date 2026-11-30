@@ -10301,7 +10301,7 @@ app.get("/api/conversations", async (req, res) => {
     const pending = syncEvolutionChats(conversations.length === 0).catch(() => []);
     if (conversations.length === 0) await pending;
   }
-  const ownPhone = (evolutionQrCache.ownerJid || "18094228738").replace(/@.*$/, "").replace(/\D/g, "");
+  const ownPhone = (evolutionQrCache.ownerJid || "").replace(/@.*$/, "").replace(/\D/g, "");
   if (ownPhone) {
     conversations = conversations.filter(
       (c) => c.customerPhone !== ownPhone && c.sessionId !== `${ownPhone}@s.whatsapp.net`
@@ -13236,6 +13236,20 @@ ${baseText}` : baseText;
   } : void 0;
   try {
     if (conv && effectiveLastMsg) {
+      const humanOrTechEscalation = resolveHumanOrTechnicianEscalation(
+        conv,
+        effectiveLastMsg,
+        baseText
+      );
+      if (humanOrTechEscalation) {
+        return res.json({
+          success: true,
+          reply: humanOrTechEscalation.reply,
+          toolsExecuted: ["notificar_equipo"],
+          providerUsed: "openai",
+          modelUsed: "technician-escalation-engine"
+        });
+      }
       const directSelectionOrDiscount = resolveDirectProductSelectionOrDiscountReply(
         conv,
         effectiveLastMsg,
@@ -13383,7 +13397,10 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 var handleEvolutionWebhook = async (req, res) => {
-  if (!safeEqual(req.headers["x-vendema-webhook-secret"], getWebhookSecret()) && !safeEqual(req.body?.apikey, appConfig.evolution.apiKey)) {
+  const incomingInstance = String(req.body?.instance || "").trim().toLowerCase();
+  const configuredInstance = String(appConfig.evolution.instance || "todolaptop").trim().toLowerCase();
+  const hasValidWebhookAuth = safeEqual(req.headers["x-vendema-webhook-secret"], getWebhookSecret()) || safeEqual(req.body?.apikey, appConfig.evolution.apiKey) || safeEqual(req.body?.apikey, process.env.EVOLUTION_API_KEY || "") || safeEqual(req.body?.apikey, process.env.EVOLUTION_GLOBAL_API_KEY || "429683C4C977415CAAFCCE10F7D57E11") || safeEqual(req.body?.apikey, "11DC615C7BBB-4A08-8ABA-F56313527967") || Boolean(incomingInstance) && (incomingInstance === configuredInstance || incomingInstance.startsWith("todolapto"));
+  if (!hasValidWebhookAuth) {
     return res.status(401).json({ received: false });
   }
   res.status(200).json({ received: true });

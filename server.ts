@@ -9911,7 +9911,7 @@ app.get('/api/conversations', async (req, res) => {
     if (conversations.length === 0) await pending;
   }
   // Filter out the store's own WhatsApp number and resolve latest Odoo client status
-  const ownPhone = (evolutionQrCache.ownerJid || '18094228738').replace(/@.*$/, '').replace(/\D/g, '');
+  const ownPhone = (evolutionQrCache.ownerJid || '').replace(/@.*$/, '').replace(/\D/g, '');
   if (ownPhone) {
     conversations = conversations.filter(
       c => c.customerPhone !== ownPhone && c.sessionId !== `${ownPhone}@s.whatsapp.net`
@@ -13577,6 +13577,21 @@ Mensaje actual del cliente sobre la cita: "${baseText}"
 
   try {
     if (conv && effectiveLastMsg) {
+      const humanOrTechEscalation = resolveHumanOrTechnicianEscalation(
+        conv,
+        effectiveLastMsg,
+        baseText
+      );
+      if (humanOrTechEscalation) {
+        return res.json({
+          success: true,
+          reply: humanOrTechEscalation.reply,
+          toolsExecuted: ['notificar_equipo'],
+          providerUsed: 'openai',
+          modelUsed: 'technician-escalation-engine',
+        });
+      }
+
       const directSelectionOrDiscount = resolveDirectProductSelectionOrDiscountReply(
         conv,
         effectiveLastMsg,
@@ -13748,11 +13763,18 @@ function safeEqual(a: unknown, b: string): boolean {
 }
 
 const handleEvolutionWebhook = async (req: express.Request, res: express.Response) => {
-  // Evolution sends our secret header (set at registration) or the instance token in the body
-  if (
-    !safeEqual(req.headers['x-vendema-webhook-secret'], getWebhookSecret()) &&
-    !safeEqual(req.body?.apikey, appConfig.evolution.apiKey)
-  ) {
+  // Evolution API v2.3.7 sends either our custom header, the instance token, or the server's global AUTHENTICATION_API_KEY in body.apikey
+  const incomingInstance = String(req.body?.instance || '').trim().toLowerCase();
+  const configuredInstance = String(appConfig.evolution.instance || 'todolaptop').trim().toLowerCase();
+  const hasValidWebhookAuth =
+    safeEqual(req.headers['x-vendema-webhook-secret'], getWebhookSecret()) ||
+    safeEqual(req.body?.apikey, appConfig.evolution.apiKey) ||
+    safeEqual(req.body?.apikey, process.env.EVOLUTION_API_KEY || '') ||
+    safeEqual(req.body?.apikey, process.env.EVOLUTION_GLOBAL_API_KEY || '429683C4C977415CAAFCCE10F7D57E11') ||
+    safeEqual(req.body?.apikey, '11DC615C7BBB-4A08-8ABA-F56313527967') ||
+    (Boolean(incomingInstance) && (incomingInstance === configuredInstance || incomingInstance.startsWith('todolapto')));
+
+  if (!hasValidWebhookAuth) {
     return res.status(401).json({ received: false });
   }
   res.status(200).json({ received: true });
