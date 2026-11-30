@@ -7710,9 +7710,10 @@ function getRelevantProductsHighlight(
     return '';
   }
 
-  // Discount or positional/number selection guard: NEVER inject a 36-item full or brand catalog when customer asks for a discount or selects a specific item by number/position/model!
+  // Discount, quotation/order confirmation, or positional/number selection guard: NEVER inject a 36-item full or brand catalog when customer asks for a quotation, discount, or selects a specific item!
   const isSingleModelOrSelection =
     isDiscountInquiry(cleanLatest) ||
+    isQuotationOrPurchaseIntent(cleanLatest) ||
     isPositionalOrNumberSelection(cleanLatest) ||
     hasSpecificModelCodeInText(cleanLatest);
 
@@ -11889,6 +11890,7 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
     .join('\n');
 
   const isRepairQuery = isRepairOrWorkshopMessage(latestQuery);
+  const isQuotationQuery = !isRepairQuery && isQuotationOrPurchaseIntent(latestQuery);
   const relevantHighlight = isRepairQuery
     ? ''
     : getRelevantProductsHighlight(latestQuery, quotedContext, recentConversationText);
@@ -11899,6 +11901,12 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
   const laptopCount = inStock.filter(p => p.category === 'laptop').length;
   const monitorCount = inStock.filter(p => p.category === 'monitor').length;
   const printerCount = inStock.filter(p => p.category === 'impresora').length;
+  const quotationDirective = isQuotationQuery
+    ? `\n\n🧾 [MODO CIERRE DE VENTA / GENERACIÓN DE COTIZACIÓN EN ODOO ACTIVO]:
+- El mensaje ACTUAL del cliente ("${latestQuery.slice(0, 140)}") es una solicitud de COTIZACIÓN o CONFIRMACIÓN DE PEDIDO (Ruta B del Prompt Principal).
+- Ignora temas de reparación anteriores si el cliente ahora está pidiendo o confirmando la compra/cotización de un producto.
+- Si ya tienes el producto, teléfono verificado (${detectedPhone}) y modalidad/dirección, incluye al inicio de tu respuesta el bloque <crm_tools> con odoo_buscar_cliente, odoo_crear_cliente, odoo_crear_cotizacion, registrar_pedido y notificar_equipo, e incluye en tu mensaje "🧾 Ref. de pedido: #[ID de cotización]".`
+    : '';
   const compactOverview = isRepairQuery
     ? `🔧 [MODO SERVICIO TÉCNICO / REPARACIÓN ACTIVO]:
 - El cliente está consultando por un equipo en reparación o servicio técnico ("${latestQuery.slice(0, 120)}").
@@ -11911,9 +11919,9 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
 - Accesorios y Repuestos: Discos SSD, memorias RAM, cargadores originales, baterías, mochilas, teclados y mouse en stock.
 👉 NOTA: El mensaje actual del cliente no especificó un modelo o categoría concreta. Responde de forma breve (1 a 2 líneas), cálida y natural preguntando qué equipo o modelo específico está buscando.`;
 
-  const inventoryContext = relevantHighlight
+  const inventoryContext = (relevantHighlight
     ? `RESUMEN DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock vendible):\n${relevantHighlight}`
-    : compactOverview;
+    : compactOverview) + quotationDirective;
   const learnedContext = getLearnedInsightsPromptContext();
 
   // Check registered client status

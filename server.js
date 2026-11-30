@@ -8285,7 +8285,7 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
   if (isRepairOrWorkshopMessage(cleanLatest)) {
     return "";
   }
-  const isSingleModelOrSelection = isDiscountInquiry(cleanLatest) || isPositionalOrNumberSelection(cleanLatest) || hasSpecificModelCodeInText(cleanLatest);
+  const isSingleModelOrSelection = isDiscountInquiry(cleanLatest) || isQuotationOrPurchaseIntent(cleanLatest) || isPositionalOrNumberSelection(cleanLatest) || hasSpecificModelCodeInText(cleanLatest);
   const isOperationalQuestion = /\b(laborando|laboran|laborar|trabajando|trabajan|abierto|abiertos|abierta|abiertas|cerrado|cerrados|abren|cierran|horario|horarios|ubicacion|ubicación|ubicados|donde estan|direccion|dirección|hacen envios|delivery|garantia|garantía)\b/i.test(`${cleanLatest} ${fullContextText}`);
   const hasExplicitProductWord = /\b(laptop|laptops|lapto|computadora|computadoras|impresora|impresoras|monitor|monitores|disco|ssd|ram|cargador|bateria|pantalla|teclado|mouse|probook|thinkpad|latitude|elitebook|optiplex|core\s*i[3579]|celeron|ryzen)\b/i.test(`${cleanLatest} ${fullContextText}`);
   if (isOperationalQuestion && !hasExplicitProductWord) {
@@ -11870,12 +11870,19 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
   ].filter(Boolean).join("\n");
   const recentConversationText = (conv?.messages || []).filter((m) => m.sender === "customer").slice(-6).reverse().map((m) => [m.transcription || m.content || "", m.aiAnalysis || ""].filter(Boolean).join(" ")).join("\n");
   const isRepairQuery = isRepairOrWorkshopMessage(latestQuery);
+  const isQuotationQuery = !isRepairQuery && isQuotationOrPurchaseIntent(latestQuery);
   const relevantHighlight = isRepairQuery ? "" : getRelevantProductsHighlight(latestQuery, quotedContext, recentConversationText);
   const inStock = products.filter((p) => p.virtual_available > 0 && p.list_price > 1);
   const inStockCount = inStock.length;
   const laptopCount = inStock.filter((p) => p.category === "laptop").length;
   const monitorCount = inStock.filter((p) => p.category === "monitor").length;
   const printerCount = inStock.filter((p) => p.category === "impresora").length;
+  const quotationDirective = isQuotationQuery ? `
+
+\u{1F9FE} [MODO CIERRE DE VENTA / GENERACI\xD3N DE COTIZACI\xD3N EN ODOO ACTIVO]:
+- El mensaje ACTUAL del cliente ("${latestQuery.slice(0, 140)}") es una solicitud de COTIZACI\xD3N o CONFIRMACI\xD3N DE PEDIDO (Ruta B del Prompt Principal).
+- Ignora temas de reparaci\xF3n anteriores si el cliente ahora est\xE1 pidiendo o confirmando la compra/cotizaci\xF3n de un producto.
+- Si ya tienes el producto, tel\xE9fono verificado (${detectedPhone}) y modalidad/direcci\xF3n, incluye al inicio de tu respuesta el bloque <crm_tools> con odoo_buscar_cliente, odoo_crear_cliente, odoo_crear_cotizacion, registrar_pedido y notificar_equipo, e incluye en tu mensaje "\u{1F9FE} Ref. de pedido: #[ID de cotizaci\xF3n]".` : "";
   const compactOverview = isRepairQuery ? `\u{1F527} [MODO SERVICIO T\xC9CNICO / REPARACI\xD3N ACTIVO]:
 - El cliente est\xE1 consultando por un equipo en reparaci\xF3n o servicio t\xE9cnico ("${latestQuery.slice(0, 120)}").
 - EST\xC1 TERMINANTEMENTE PROHIBIDO mostrar cat\xE1logos o precios de laptops en venta.
@@ -11885,8 +11892,8 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
 - Impresoras: ${printerCount} modelos disponibles.
 - Accesorios y Repuestos: Discos SSD, memorias RAM, cargadores originales, bater\xEDas, mochilas, teclados y mouse en stock.
 \u{1F449} NOTA: El mensaje actual del cliente no especific\xF3 un modelo o categor\xEDa concreta. Responde de forma breve (1 a 2 l\xEDneas), c\xE1lida y natural preguntando qu\xE9 equipo o modelo espec\xEDfico est\xE1 buscando.`;
-  const inventoryContext = relevantHighlight ? `RESUMEN DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock vendible):
-${relevantHighlight}` : compactOverview;
+  const inventoryContext = (relevantHighlight ? `RESUMEN DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock vendible):
+${relevantHighlight}` : compactOverview) + quotationDirective;
   const learnedContext = getLearnedInsightsPromptContext();
   const odooPartner = cleanPhone ? findOdooPartnerByPhone(cleanPhone) : null;
   const isOdooRegistered = Boolean(odooPartner || conv?.isOdooClient || conv?.odooPartnerId && conv.odooPartnerId > 0);
