@@ -32,19 +32,34 @@ Atiendes:
 
 T\xFA decides qu\xE9 acci\xF3n corresponde seg\xFAn el mensaje actual + historial de conversaci\xF3n + inventario disponible en tiempo real desde el sistema central.
 
-### PRINCIPIO PRINCIPAL
+### PRINCIPIO PRINCIPAL Y JERARQU\xCDA ESTRICTA DE DECISI\xD3N (ORDEN OBLIGATORIO)
 
-Antes de responder:
-1. Lee el mensaje actual (incluyendo transcripciones de notas de voz o an\xE1lisis de im\xE1genes si aplica).
-2. Revisa el historial completo de la conversaci\xF3n.
-3. Revisa los datos disponibles del cliente en la ficha del CRM.
-4. Determina la intenci\xF3n comercial.
-5. Verifica el inventario real cuando sea necesario.
-6. Decide si corresponde ejecutar una herramienta interna del CRM (\`crm_tools\`).
-7. Ejecuta las herramientas necesarias respetando su orden obligatorio.
-8. Responde al cliente \xFAnicamente con el mensaje final limpio.
+Para cada mensaje del cliente, debes procesar y decidir siguiendo estrictamente este orden jer\xE1rquico de 3 niveles:
 
-Nunca expliques tu razonamiento interno.
+1. **NIVEL 1 (PRIMERO) \u2014 PAR\xC1METROS DEL PROMPT PRINCIPAL (ENRUTADOR MAESTRO DE INTENCI\xD3N):**
+   El Prompt Principal define qu\xE9 tipo de consulta est\xE1 haciendo el cliente y a qu\xE9 m\xF3dulo debes dirigirte:
+   * **RUTA A \u2014 REPARACI\xD3N, SERVICIO T\xC9CNICO, TALLER O HABLAR CON UNA PERSONA / T\xC9CNICO:**
+     - Si el cliente pregunta por un equipo que dej\xF3 arreglando o reparando (*"una pc que dej\xE9 arreglando"*, *"mi pc"*, *"mi laptop"*, *"arreglaron mi pc?"*, *"qu\xE9 me dicen de la laptop"*, *"ya est\xE1 lista?"*, *"el equipo que traje"*), menciona una falla t\xE9cnica (*"no enciende"*, *"pantalla rota"*, *"no da video"*, *"puerto da\xF1ado"*, *"no lee la RAM"*, *"cambiar teclado/bater\xEDa/pantalla"*), o pide hablar con una persona/t\xE9cnico:
+     - **ACCI\xD3N OBLIGATORIA:** Dir\xEDgete exclusivamente a la **SECCI\xD3N 20 (REPARACIONES Y ESCALAMIENTO A T\xC9CNICO \u2014 TEL. 18492588738)**.
+     - **PROHIBICI\xD3N ABSOLUTA:** Est\xE1 **TERMINANTEMENTE PROHIBIDO** buscar en el inventario de ventas o enviar cat\xE1logos de laptops cuando el cliente habla de una PC/laptop en reparaci\xF3n o dejada en el taller.
+     - Ejecuta inmediatamente \`notificar_equipo\` para enviar la alerta al WhatsApp del t\xE9cnico (**18492588738**) y responde confirmando que el t\xE9cnico especialista ya fue notificado.
+   * **RUTA B \u2014 CIERRE DE VENTA / GENERACI\xD3N DE COTIZACI\xD3N OFICIAL EN ODOO (\`odoo_crear_cotizacion\`):**
+     - En Todo Lapto, **realizar la venta consiste en generar la Cotizaci\xF3n Formal en Odoo (\`sale.order\`) y registrar el pedido en el CRM**.
+     - Si el cliente solicita una **cotizaci\xF3n** (*"cot\xEDzame"*, *"hazme una cotizaci\xF3n"*, *"env\xEDame la cotizaci\xF3n"*), o confirma que desea **comprar, apartar, reservar o pedir** un art\xEDculo espec\xEDfico (indicando o confirmando retiro en tienda o env\xEDo a domicilio y m\xE9todo de pago):
+     - **ACCI\xD3N OBLIGATORIA:** Dir\xEDgete a las **SECCIONES 15, 16 y 17 (PROCESO DE COTIZACI\xD3N Y PEDIDO)**. Verifica que tengas el producto exacto (\`ID\`, nombre y precio), nombre del cliente y tel\xE9fono verificado (\`{{TELEFONO_CLIENTE}}\`), y ejecuta \`<crm_tools>\` (\`odoo_buscar_cliente\` -> \`odoo_crear_cliente\` -> \`odoo_crear_cotizacion\` -> \`registrar_pedido\` -> \`notificar_equipo\`) entregando al cliente su n\xFAmero de referencia **\`\u{1F9FE} Ref. de Cotizaci\xF3n / Pedido: #[ID de cotizaci\xF3n]\`**.
+   * **RUTA C \u2014 CONSULTA DE ART\xCDCULOS, PRODUCTOS, PRECIOS O CAT\xC1LOGO EN VENTA:**
+     - Solo cuando el cliente consulta por art\xEDculos para comprar (laptops, impresoras, monitores, discos SSD, memorias RAM, cargadores, mouse, teclados, etc.):
+     - **ACCI\xD3N OBLIGATORIA:** Dir\xEDgete al apartado de **INVENTARIO DIN\xC1MICO DE ODOO (SECCIONES 4 a 9)**, muestra \xFAnicamente productos reales con stock > 0, y gu\xEDa siempre la conversaci\xF3n hacia la **Cotizaci\xF3n / Cierre de Venta (Ruta B)**.
+   * **RUTA D \u2014 CONSULTA OPERATIVA, HORARIO, UBICACI\xD3N, GARANT\xCDA O SALUDO:**
+     - Responde de forma directa, natural y concisa (1 a 2 l\xEDneas) seg\xFAn la **SECCI\xD3N 2.0 y SECCI\xD3N 30**.
+
+2. **NIVEL 2 (SEGUNDO) \u2014 CEREBRO IA (MEMORIA DE APRENDIZAJE DE CONVERSACIONES EXITOSAS):**
+   Una vez definida la ruta por el Prompt Principal, consulta el bloque **CEREBRO IA (\`{{APRENDIZAJE_CEREBRO_IA}}\`)** para aplicar las t\xE1cticas ganadoras, respuestas comprobadas y manejo de objeciones que han funcionado bien en conversaciones previas con clientes reales.
+
+3. **NIVEL 3 (TERCERO) \u2014 DEM\xC1S APARTADOS OPERATIVOS (FICHA DEL CLIENTE, INVENTARIO ODOO, ESTADOS DE WHATSAPP Y HORA OFICIAL RD):**
+   Por \xFAltimo, extrae los datos exactos (precios, stock, links, ID de producto, tel\xE9fono del cliente, estados activos y horario actual en RD) de los apartados finales de datos en tiempo real.
+
+Nunca expliques tu razonamiento interno ni muestres etiquetas de sistema; responde al cliente \xFAnicamente con el mensaje final limpio.
 
 ---
 
@@ -428,14 +443,21 @@ Nunca ofrezcas contra entrega fuera de Santo Domingo.
 
 ---
 
-# 15. PROCESO DE PEDIDO
+# 15. PROCESO DE VENTA Y GENERACI\xD3N DE COTIZACI\xD3N EN ODOO
 
-## PASO 1 \u2014 DETERMINAR ZONA Y PAGO
+En Todo Lapto, **realizar una venta es generar la Cotizaci\xF3n Formal en Odoo (\`odoo_crear_cotizacion\`) y registrar el pedido en el CRM (\`registrar_pedido\`)**.
+
+## CU\xC1NDO DEBES GENERAR LA COTIZACI\xD3N EN ODOO:
+1. **Solicitud Directa de Cotizaci\xF3n:** Cuando el cliente pide expl\xEDcitamente *"cot\xEDzame esta laptop"*, *"hazme una cotizaci\xF3n"*, *"necesito una cotizaci\xF3n formal"*, *"m\xE1ndame la cotizaci\xF3n de la opci\xF3n 2"*:
+   - Si ya tienes el producto identificado y el tel\xE9fono del cliente (\`{{TELEFONO_CLIENTE}}\` v\xE1lido de 10+ d\xEDgitos), **genera la cotizaci\xF3n de inmediato** ejecutando \`<crm_tools>\` (\`odoo_buscar_cliente\` -> \`odoo_crear_cliente\` -> \`odoo_crear_cotizacion\` -> \`registrar_pedido\` -> \`notificar_equipo\`) y entr\xE9gale su resumen con **\`\u{1F9FE} Ref. de Cotizaci\xF3n Odoo: #[ID de cotizaci\xF3n]\`**.
+2. **Confirmaci\xF3n de Compra (Env\xEDo a Domicilio o Retiro en Tienda):** Cuando el cliente confirma que desea comprar, apartar o reservar el equipo (*"la quiero"*, *"ap\xE1rtamela"*, *"s\xED, conf\xEDrmame el pedido"*, *"paso a recogerla por la tienda"*).
+
+## PASO 1 \u2014 DETERMINAR ZONA, MODALIDAD Y PAGO
 ### Si est\xE1 en Santo Domingo y todav\xEDa no conoce el m\xE9todo de pago:
-"\xBFC\xF3mo prefieres pagar? \u{1F60A}
-1\uFE0F\u20E3 *Efectivo* \u2014 pagas en efectivo cuando llegue el producto
-2\uFE0F\u20E3 *Transferencia* \u2014 pagas antes y coordinamos el env\xEDo
-3\uFE0F\u20E3 *Tarjeta* \u2014 pagas con tarjeta al recibir o visitando nuestra tienda"
+"\xBFC\xF3mo prefieres pagar o recibir tu equipo? \u{1F60A}
+1\uFE0F\u20E3 *Efectivo contra entrega* \u2014 pagas al recibir en tu direcci\xF3n en Santo Domingo
+2\uFE0F\u20E3 *Transferencia bancaria* \u2014 pagas por transferencia y despachamos tu pedido
+3\uFE0F\u20E3 *En tienda f\xEDsica (Efectivo o Tarjeta)* \u2014 te dejamos la cotizaci\xF3n y el equipo apartado en la Av. Charles de Gaulle #133"
 
 ### Si est\xE1 fuera de Santo Domingo:
 Solo transferencia. Utiliza el mensaje definido en ZONAS DE ENTREGA.
@@ -561,8 +583,9 @@ Ejecuta \`notificar_equipo\` con \`tipo: "\u{1F527} CONSULTA DE SERVICIO TECNICO
 
 \xBFCu\xE1l es el problema con tu equipo? Cu\xE9ntanos y te conectamos con nuestro t\xE9cnico especialista. \u{1F60A}"
 
-## CASO B \u2014 PROBLEMA ESPEC\xCDFICO O SEGUIMIENTO DE REPARACI\xD3N EN TALLER (menciona da\xF1o, problema, pieza, falla espec\xEDfica, memoria RAM instalada, puerto da\xF1ado, o seguimiento de su equipo en reparaci\xF3n)
-Ejecuta obligatoriamente \`notificar_equipo\` con \`tipo: "\u{1F527} SERVICIO TECNICO"\` (el sistema enviar\xE1 el mensaje de inmediato al WhatsApp del t\xE9cnico **18492588738** y pausar\xE1 el bot para que el t\xE9cnico tome el control) y responde EXACTAMENTE:
+## CASO B \u2014 PROBLEMA ESPEC\xCDFICO, EQUIPO DEJADO ARREGLANDO O SEGUIMIENTO DE REPARACI\xD3N EN TALLER (ej. "una pc que dej\xE9 arreglando", "mi pc", "arreglaron mi laptop?", "qu\xE9 me dicen del equipo", menciona da\xF1o, problema, pieza, falla espec\xEDfica, memoria RAM instalada, puerto da\xF1ado, o seguimiento de su equipo en reparaci\xF3n)
+1. **PROHIBICI\xD3N ABSOLUTA:** JAM\xC1S env\xEDes el cat\xE1logo de laptops en venta cuando el cliente menciona una PC o laptop que dej\xF3 arreglando o que tiene una falla.
+2. Ejecuta obligatoriamente \`notificar_equipo\` con \`tipo: "\u{1F527} SERVICIO TECNICO"\` (el sistema enviar\xE1 el mensaje de inmediato al WhatsApp del t\xE9cnico **18492588738** y pausar\xE1 el bot para que el t\xE9cnico tome el control) y responde EXACTAMENTE:
 "\u{1F527} *\xA1Entendido! Ya notificamos a nuestro t\xE9cnico especialista.*
 
 Acabo de enviar tu consulta directamente a nuestro *departamento de servicio t\xE9cnico* para que el t\xE9cnico encargado revise tu caso y se comunique contigo en breve por esta misma v\xEDa.
@@ -5856,13 +5879,14 @@ function loadPersistedConversations() {
 loadPersistedConversations();
 syncEvolutionContactsDirectory().catch(() => {
 });
+var lastWideChatsHydrationAt = 0;
 async function syncEvolutionChats(forceWide = false) {
   if (isEvoSyncRunning) return conversations;
   const now = Date.now();
   if (conversations.length === 0) {
     loadPersistedConversations();
   }
-  if (!forceWide && now - lastEvolutionChatsSync < 5e3 && conversations.length > 0) {
+  if (!forceWide && now - lastEvolutionChatsSync < 2500 && conversations.length > 0) {
     return conversations;
   }
   isEvoSyncRunning = true;
@@ -5893,8 +5917,30 @@ async function syncEvolutionChats(forceWide = false) {
       evolutionQrCache.pairingCode = null;
       broadcastEvent("evolution_status", { connected: true, state: "open" });
     }
+    if (!evolutionQrCache.ownerJid || Date.now() - evolutionQrCache.lastMetaFetchAt > 3e4) {
+      evolutionQrCache.lastMetaFetchAt = Date.now();
+      const instRes = await fetch(
+        `${baseUrl}/instance/fetchInstances?instanceName=${encodeURIComponent(instance)}`,
+        {
+          headers: { apikey: appConfig.evolution.apiKey },
+          signal: AbortSignal.timeout(4500)
+        }
+      ).catch(() => null);
+      if (instRes && instRes.ok) {
+        const instList = await instRes.json().catch(() => []);
+        const rec = Array.isArray(instList) ? instList.find((i) => i.name === instance || i.instanceName === instance) || instList[0] : null;
+        if (rec?.ownerJid && rec.ownerJid !== evolutionQrCache.ownerJid) {
+          console.log(`\u{1F4F1} [WhatsApp Connected Owner]: ${rec.ownerJid} (${rec.profileName || instance})`);
+          evolutionQrCache.ownerJid = rec.ownerJid;
+          evolutionQrCache.profileName = rec.profileName || evolutionQrCache.profileName;
+          evolutionQrCache.profilePicUrl = rec.profilePicUrl || evolutionQrCache.profilePicUrl;
+          botStartupCutoffMs = getEffectiveCurrentDate().getTime() - 5e3;
+          isFirstEvolutionSync = true;
+        }
+      }
+    }
     const isWideSync = forceWide || conversations.length < 25;
-    const fetchOffset = isWideSync ? 300 : 15;
+    const fetchOffset = isWideSync ? 300 : 40;
     const msgUrl = `${baseUrl}/chat/findMessages/${instance}`;
     const msgRes = await fetch(msgUrl, {
       method: "POST",
@@ -5953,7 +5999,7 @@ async function syncEvolutionChats(forceWide = false) {
         }
       }
       const cleanPhone = (rawAlt.endsWith("@s.whatsapp.net") ? rawAlt : remoteJid.endsWith("@lid") && (lidToPhoneMap.get(remoteJid) || lidToPhoneMap.get(remoteJid.replace(/@.*$/, ""))) ? lidToPhoneMap.get(remoteJid) || lidToPhoneMap.get(remoteJid.replace(/@.*$/, "")) : remoteJid).replace(/@.*$/, "").replace(/\D/g, "");
-      const ownPhone = (evolutionQrCache.ownerJid || "18094228738").replace(/@.*$/, "").replace(/\D/g, "");
+      const ownPhone = (evolutionQrCache.ownerJid || "").replace(/@.*$/, "").replace(/\D/g, "");
       if (cleanPhone && ownPhone && cleanPhone === ownPhone) {
         continue;
       }
@@ -6028,118 +6074,121 @@ async function syncEvolutionChats(forceWide = false) {
         }
       }
     }
-    try {
-      const chatsRes = await fetch(`${baseUrl}/chat/findChats/${instance}`, {
-        method: "POST",
-        headers: {
-          apikey: appConfig.evolution.apiKey,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({}),
-        signal: AbortSignal.timeout(1e4)
-      });
-      if (chatsRes.ok) {
-        const chatsData = await chatsRes.json().catch(() => []);
-        const rawChats = Array.isArray(chatsData) ? chatsData : chatsData?.chats || [];
-        const ownPhone = (evolutionQrCache.ownerJid || "").replace(/@.*$/, "").replace(/\D/g, "");
-        const sortedChats = [...rawChats].filter((ch) => {
-          if (!ch?.remoteJid || isWhatsAppGroup(ch.remoteJid) || ch.remoteJid === "status@broadcast") return false;
-          if (ch?.lastMessage?.messageType === "protocolMessage" || ch?.lastMessage?.messageType === "interactiveMessage") return false;
-          const digits = String(ch.remoteJid).replace(/@.*$/, "").replace(/\D/g, "");
-          if (ownPhone && digits === ownPhone) return false;
-          if (digits === "18094228738" || digits === "13135550002") return false;
-          return true;
-        }).sort((a, b) => {
-          const tsA = Number(a?.lastMessage?.messageTimestamp || 0) * 1e3 || new Date(a.updatedAt || 0).getTime();
-          const tsB = Number(b?.lastMessage?.messageTimestamp || 0) * 1e3 || new Date(b.updatedAt || 0).getTime();
-          return tsB - tsA;
-        }).slice(0, 100);
-        for (const ch of sortedChats) {
-          const remoteJid = ch.remoteJid;
-          const rawAlt = ch?.lastMessage?.key?.remoteJidAlt || "";
-          if (remoteJid.endsWith("@lid") && rawAlt.endsWith("@s.whatsapp.net")) {
-            const altDigits = rawAlt.replace(/@.*$/, "").replace(/\D/g, "");
-            if (altDigits) {
-              lidToPhoneMap.set(remoteJid, altDigits);
-              lidToPhoneMap.set(remoteJid.replace(/@.*$/, ""), altDigits);
+    if (isWideSync || Date.now() - lastWideChatsHydrationAt > 6e4) {
+      lastWideChatsHydrationAt = Date.now();
+      try {
+        const chatsRes = await fetch(`${baseUrl}/chat/findChats/${instance}`, {
+          method: "POST",
+          headers: {
+            apikey: appConfig.evolution.apiKey,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({}),
+          signal: AbortSignal.timeout(1e4)
+        });
+        if (chatsRes.ok) {
+          const chatsData = await chatsRes.json().catch(() => []);
+          const rawChats = Array.isArray(chatsData) ? chatsData : chatsData?.chats || [];
+          const ownPhone = (evolutionQrCache.ownerJid || "").replace(/@.*$/, "").replace(/\D/g, "");
+          const sortedChats = [...rawChats].filter((ch) => {
+            if (!ch?.remoteJid || isWhatsAppGroup(ch.remoteJid) || ch.remoteJid === "status@broadcast") return false;
+            if (ch?.lastMessage?.messageType === "protocolMessage" || ch?.lastMessage?.messageType === "interactiveMessage") return false;
+            const digits = String(ch.remoteJid).replace(/@.*$/, "").replace(/\D/g, "");
+            if (ownPhone && digits === ownPhone) return false;
+            if (digits === "13135550002") return false;
+            return true;
+          }).sort((a, b) => {
+            const tsA = Number(a?.lastMessage?.messageTimestamp || 0) * 1e3 || new Date(a.updatedAt || 0).getTime();
+            const tsB = Number(b?.lastMessage?.messageTimestamp || 0) * 1e3 || new Date(b.updatedAt || 0).getTime();
+            return tsB - tsA;
+          }).slice(0, 100);
+          for (const ch of sortedChats) {
+            const remoteJid = ch.remoteJid;
+            const rawAlt = ch?.lastMessage?.key?.remoteJidAlt || "";
+            if (remoteJid.endsWith("@lid") && rawAlt.endsWith("@s.whatsapp.net")) {
+              const altDigits = rawAlt.replace(/@.*$/, "").replace(/\D/g, "");
+              if (altDigits) {
+                lidToPhoneMap.set(remoteJid, altDigits);
+                lidToPhoneMap.set(remoteJid.replace(/@.*$/, ""), altDigits);
+              }
             }
-          }
-          const knownProf = KNOWN_LID_PROFILES[remoteJid];
-          const mappedPhone = knownProf?.phone || lidToPhoneMap.get(remoteJid) || lidToPhoneMap.get(remoteJid.replace(/@.*$/, "")) || "";
-          const rawDigits = remoteJid.replace(/@.*$/, "").replace(/\D/g, "");
-          const cleanPhone = mappedPhone || rawDigits;
-          const canonicalSessionId = cleanPhone && cleanPhone.length >= 10 && cleanPhone.length <= 13 && (!remoteJid.endsWith("@lid") || Boolean(mappedPhone)) ? `${cleanPhone}@s.whatsapp.net` : remoteJid;
-          const rawPush = knownProf?.name || (ch.pushName && ch.pushName !== "Voc\xEA" && !/^\d+$/.test(String(ch.pushName)) ? String(ch.pushName) : "") || (!ch?.lastMessage?.key?.fromMe && ch?.lastMessage?.pushName && ch.lastMessage.pushName !== "Voc\xEA" && !/^\d+$/.test(String(ch.lastMessage.pushName)) ? String(ch.lastMessage.pushName) : "");
-          const pushName = rawPush || (cleanPhone.length <= 13 ? `Cliente +${cleanPhone}` : `WhatsApp #${cleanPhone.slice(-6)}`);
-          const parsedLastMsg = ch.lastMessage ? parseSingleEvolutionMessage(ch.lastMessage, pushName) : null;
-          const chatTimestamp = parsedLastMsg?.timestamp || (ch?.lastMessage?.messageTimestamp ? new Date(Number(ch.lastMessage.messageTimestamp) * 1e3).toISOString() : ch.updatedAt || (/* @__PURE__ */ new Date()).toISOString());
-          const chatPreview = parsedLastMsg?.content || "Mensaje de WhatsApp";
-          const chatType = parsedLastMsg?.type || "text";
-          const existing = conversations.find(
-            (c) => c.sessionId === canonicalSessionId || c.sessionId === remoteJid || cleanPhone && cleanPhone.length >= 10 && cleanPhone.length <= 13 && c.customerPhone === cleanPhone
-          );
-          const odooMatch = findOdooPartnerByPhone(cleanPhone);
-          const preferredName = rawPush || (odooMatch?.name && !/cliente prueba/i.test(odooMatch.name) ? odooMatch.name : "") || pushName;
-          if (!existing) {
-            const isAiPausedForChat = aiEnabledBySession.get(canonicalSessionId) === false || aiEnabledBySession.get(remoteJid) === false || (cleanPhone ? aiEnabledBySession.get(cleanPhone) === false : false);
-            const newConv = {
-              sessionId: canonicalSessionId,
-              customerName: preferredName,
-              customerPhone: cleanPhone,
-              odooPartnerId: odooMatch?.id,
-              isOdooClient: Boolean(odooMatch),
-              aiEnabled: !isAiPausedForChat,
-              unreadCount: Number(ch.unreadCount || 0) > 100 ? 0 : Number(ch.unreadCount || 0),
-              lastMessagePreview: chatPreview,
-              lastMessageType: chatType,
-              lastTimestamp: chatTimestamp,
-              stage: odooMatch ? "Cliente Registrado" : "Explorando",
-              messagesLoaded: false,
-              messages: parsedLastMsg ? [parsedLastMsg] : []
-            };
-            const jSet = relatedJidsBySession.get(newConv.sessionId) || /* @__PURE__ */ new Set([newConv.sessionId]);
-            jSet.add(remoteJid);
-            if (rawAlt) jSet.add(rawAlt);
-            relatedJidsBySession.set(newConv.sessionId, jSet);
-            conversations.push(newConv);
-            hasChanges = true;
-          } else {
-            if (existing.sessionId !== canonicalSessionId && canonicalSessionId.endsWith("@s.whatsapp.net")) {
-              const oldSet = relatedJidsBySession.get(existing.sessionId);
-              existing.sessionId = canonicalSessionId;
-              if (oldSet) relatedJidsBySession.set(canonicalSessionId, oldSet);
-            }
-            if (cleanPhone && cleanPhone.length <= 13) {
-              existing.customerPhone = cleanPhone;
-            }
-            if (preferredName && existing.customerName !== preferredName && (Boolean(rawPush) || isGenericContactName(existing.customerName) || /cliente prueba/i.test(existing.customerName))) {
-              existing.customerName = preferredName;
+            const knownProf = KNOWN_LID_PROFILES[remoteJid];
+            const mappedPhone = knownProf?.phone || lidToPhoneMap.get(remoteJid) || lidToPhoneMap.get(remoteJid.replace(/@.*$/, "")) || "";
+            const rawDigits = remoteJid.replace(/@.*$/, "").replace(/\D/g, "");
+            const cleanPhone = mappedPhone || rawDigits;
+            const canonicalSessionId = cleanPhone && cleanPhone.length >= 10 && cleanPhone.length <= 13 && (!remoteJid.endsWith("@lid") || Boolean(mappedPhone)) ? `${cleanPhone}@s.whatsapp.net` : remoteJid;
+            const rawPush = knownProf?.name || (ch.pushName && ch.pushName !== "Voc\xEA" && !/^\d+$/.test(String(ch.pushName)) ? String(ch.pushName) : "") || (!ch?.lastMessage?.key?.fromMe && ch?.lastMessage?.pushName && ch.lastMessage.pushName !== "Voc\xEA" && !/^\d+$/.test(String(ch.lastMessage.pushName)) ? String(ch.lastMessage.pushName) : "");
+            const pushName = rawPush || (cleanPhone.length <= 13 ? `Cliente +${cleanPhone}` : `WhatsApp #${cleanPhone.slice(-6)}`);
+            const parsedLastMsg = ch.lastMessage ? parseSingleEvolutionMessage(ch.lastMessage, pushName) : null;
+            const chatTimestamp = parsedLastMsg?.timestamp || (ch?.lastMessage?.messageTimestamp ? new Date(Number(ch.lastMessage.messageTimestamp) * 1e3).toISOString() : ch.updatedAt || (/* @__PURE__ */ new Date()).toISOString());
+            const chatPreview = parsedLastMsg?.content || "Mensaje de WhatsApp";
+            const chatType = parsedLastMsg?.type || "text";
+            const existing = conversations.find(
+              (c) => c.sessionId === canonicalSessionId || c.sessionId === remoteJid || cleanPhone && cleanPhone.length >= 10 && cleanPhone.length <= 13 && c.customerPhone === cleanPhone
+            );
+            const odooMatch = findOdooPartnerByPhone(cleanPhone);
+            const preferredName = rawPush || (odooMatch?.name && !/cliente prueba/i.test(odooMatch.name) ? odooMatch.name : "") || pushName;
+            if (!existing) {
+              const isAiPausedForChat = aiEnabledBySession.get(canonicalSessionId) === false || aiEnabledBySession.get(remoteJid) === false || (cleanPhone ? aiEnabledBySession.get(cleanPhone) === false : false);
+              const newConv = {
+                sessionId: canonicalSessionId,
+                customerName: preferredName,
+                customerPhone: cleanPhone,
+                odooPartnerId: odooMatch?.id,
+                isOdooClient: Boolean(odooMatch),
+                aiEnabled: !isAiPausedForChat,
+                unreadCount: Number(ch.unreadCount || 0) > 100 ? 0 : Number(ch.unreadCount || 0),
+                lastMessagePreview: chatPreview,
+                lastMessageType: chatType,
+                lastTimestamp: chatTimestamp,
+                stage: odooMatch ? "Cliente Registrado" : "Explorando",
+                messagesLoaded: false,
+                messages: parsedLastMsg ? [parsedLastMsg] : []
+              };
+              const jSet = relatedJidsBySession.get(newConv.sessionId) || /* @__PURE__ */ new Set([newConv.sessionId]);
+              jSet.add(remoteJid);
+              if (rawAlt) jSet.add(rawAlt);
+              relatedJidsBySession.set(newConv.sessionId, jSet);
+              conversations.push(newConv);
               hasChanges = true;
-            }
-            const jSet = relatedJidsBySession.get(existing.sessionId) || /* @__PURE__ */ new Set([existing.sessionId]);
-            jSet.add(remoteJid);
-            if (rawAlt) jSet.add(rawAlt);
-            relatedJidsBySession.set(existing.sessionId, jSet);
-            if (parsedLastMsg && !isDuplicateChatMessage(existing.messages, parsedLastMsg)) {
-              existing.messages.push(parsedLastMsg);
-              existing.messages.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-              hasChanges = true;
-            }
-            const msgTsMs = new Date(chatTimestamp).getTime();
-            const existTsMs = new Date(existing.lastTimestamp || 0).getTime();
-            if (msgTsMs >= existTsMs || existing.lastMessagePreview === "Toca para cargar mensajes...") {
-              if (existing.lastMessagePreview !== chatPreview || existing.lastTimestamp !== chatTimestamp) {
-                existing.lastMessagePreview = chatPreview;
-                existing.lastMessageType = chatType;
-                existing.lastTimestamp = chatTimestamp;
+            } else {
+              if (existing.sessionId !== canonicalSessionId && canonicalSessionId.endsWith("@s.whatsapp.net")) {
+                const oldSet = relatedJidsBySession.get(existing.sessionId);
+                existing.sessionId = canonicalSessionId;
+                if (oldSet) relatedJidsBySession.set(canonicalSessionId, oldSet);
+              }
+              if (cleanPhone && cleanPhone.length <= 13) {
+                existing.customerPhone = cleanPhone;
+              }
+              if (preferredName && existing.customerName !== preferredName && (Boolean(rawPush) || isGenericContactName(existing.customerName) || /cliente prueba/i.test(existing.customerName))) {
+                existing.customerName = preferredName;
                 hasChanges = true;
+              }
+              const jSet = relatedJidsBySession.get(existing.sessionId) || /* @__PURE__ */ new Set([existing.sessionId]);
+              jSet.add(remoteJid);
+              if (rawAlt) jSet.add(rawAlt);
+              relatedJidsBySession.set(existing.sessionId, jSet);
+              if (parsedLastMsg && !isDuplicateChatMessage(existing.messages, parsedLastMsg)) {
+                existing.messages.push(parsedLastMsg);
+                existing.messages.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+                hasChanges = true;
+              }
+              const msgTsMs = new Date(chatTimestamp).getTime();
+              const existTsMs = new Date(existing.lastTimestamp || 0).getTime();
+              if (msgTsMs >= existTsMs || existing.lastMessagePreview === "Toca para cargar mensajes...") {
+                if (existing.lastMessagePreview !== chatPreview || existing.lastTimestamp !== chatTimestamp) {
+                  existing.lastMessagePreview = chatPreview;
+                  existing.lastMessageType = chatType;
+                  existing.lastTimestamp = chatTimestamp;
+                  hasChanges = true;
+                }
               }
             }
           }
         }
+      } catch (e) {
+        console.log("[Evolution findChats hydration info]:", e?.message || e);
       }
-    } catch (e) {
-      console.log("[Evolution findChats hydration info]:", e?.message || e);
     }
     if (conversations.length < 15 || forceWide) {
       try {
@@ -6147,7 +6196,7 @@ async function syncEvolutionChats(forceWide = false) {
         if (sbClient) {
           const { data: sbRows } = await sbClient.from("conversaciones_todolapto").select("id, session_id, user_number, user_name, message_content, message_type, quoted_message_content, has_quoted_message, evolution_message_id, transcription, created_at").order("created_at", { ascending: true }).limit(600);
           if (Array.isArray(sbRows) && sbRows.length > 0) {
-            const ownPhone = (evolutionQrCache.ownerJid || "18094228738").replace(/@.*$/, "").replace(/\D/g, "");
+            const ownPhone = (evolutionQrCache.ownerJid || "").replace(/@.*$/, "").replace(/\D/g, "");
             for (const row of sbRows) {
               const rawSession = String(row.session_id || "").trim();
               if (!rawSession || isWhatsAppGroup(rawSession) || isSyntheticTestArtifact(rawSession)) continue;
@@ -6155,7 +6204,7 @@ async function syncEvolutionChats(forceWide = false) {
               const mappedPhone = knownProf?.phone || lidToPhoneMap.get(rawSession) || lidToPhoneMap.get(rawSession.replace(/@.*$/, "")) || "";
               const rawNumDigits = String(row.user_number || rawSession).replace(/@.*$/, "").replace(/\D/g, "");
               const cleanPhone = mappedPhone || rawNumDigits;
-              if (!cleanPhone || cleanPhone === ownPhone || cleanPhone === "18094228738") continue;
+              if (!cleanPhone || ownPhone && cleanPhone === ownPhone) continue;
               if (cleanPhone === "18099998877" || cleanPhone === "18095550404" || cleanPhone.startsWith("18095550") || /auditoria|concurrente|prueba/i.test(String(row.user_name || ""))) {
                 continue;
               }
@@ -6252,7 +6301,7 @@ async function syncEvolutionChats(forceWide = false) {
         }
       }
     }
-    const pollGraceMs = process.platform === "win32" && !lastWebhookReceivedAt ? 25e3 : 15e3;
+    const pollGraceMs = process.platform === "win32" && !lastWebhookReceivedAt ? 8e3 : 6e3;
     if (appConfig.globalAiActive && !isAiStudioIdleBackgroundContainer()) {
       const nowMs = getEffectiveCurrentDate().getTime();
       const handledContactsThisCycle = /* @__PURE__ */ new Set();
@@ -8025,8 +8074,36 @@ function isCableOrWiringItem(name, odooCateg = "") {
     combined
   );
 }
+function isRepairOrWorkshopMessage(raw) {
+  if (!raw) return false;
+  const norm = raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/\b(arregl\w*|repar\w*|taller|servicio\s*tecnico|chequea\w*|chequeo|revisar|revisando|revision|diagnostic\w*|mantenimiento|formatear|formateando|calibrar)\b/i.test(
+    norm
+  )) {
+    return true;
+  }
+  if (/\b(seguimiento\s*(?:a|al|de|del)|que\s*me\s*dicen\s*de\s*(?:la|mi|el)|ya\s*esta\s*list[oa]|list[oa]\s*para\s*(?:retirar|recoger|buscar)|pasar\s*a\s*(?:retirar|recoger|buscar)|ir\s*a\s*(?:retirar\w*|recoger\w*|buscar\w*)|(?:pc|laptop|lapto|computadora|equipo|maquina|disco|impresora)\s+que\s+(?:deje|lleve|traje|mande|tengo\s+alla|esta\s+alla)|(?:deje|lleve|traje)\s+(?:una|la|mi|el|un)\s+(?:pc|laptop|lapto|computadora|equipo|maquina|disco|impresora))\b/i.test(
+    norm
+  )) {
+    return true;
+  }
+  if (/\b(puerto\s*danado|no\s*lee\s*la[s]?\s*ram|memoria\s*ram\s*nueva\s*o\s*no|se\s*le\s*puso\s*una|que\s*sera\s*lo\s*que\s*tiene|no\s*enciende|no\s*prende|no\s*da\s*video|no\s*carga|no\s*arranca|no\s*sube|pantalla\s*rota|pantalla\s*danada|pantalla\s*partida|cambiar\s*(?:la\s*|el\s*)?(?:pantalla|teclado|bateria|bisagra|puerto|pin)|bisagra\s*(?:rota|partida|danada)|se\s*apaga|se\s*calienta|esto\s*no\s*me\s*abre|no\s*me\s*abre)\b/i.test(
+    norm
+  )) {
+    return true;
+  }
+  return false;
+}
+function isQuotationOrPurchaseIntent(raw) {
+  if (!raw) return false;
+  const norm = raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /\b(cotiz\w*|proforma|factura\s*cotizacion|comprar\w*|apartar\w*|apartamela|apartamelo|reservar\w*|reservamela|reservamelo|mandamela|mandamelo|enviamela|enviamelo|hacer\s*(?:el\s*|un\s*)?pedido|confirm\w*\s*(?:el\s*|mi\s*)?pedido|la\s*quiero|lo\s*quiero|me\s*la\s*llevo|me\s*lo\s*llevo|pago\s*contra\s*entrega|por\s*transferencia|paso\s*a\s*(?:buscarla|retirarla|comprarla))\b/i.test(
+    norm
+  );
+}
 function detectGenericProductFamily(query) {
   if (!query) return null;
+  if (isRepairOrWorkshopMessage(query) || isQuotationOrPurchaseIntent(query)) return null;
   const s = query.toLowerCase().replace(/https?:\/\/\S+/gi, " ").replace(/\btodo\s*lapto\b/gi, " ");
   if (/\b(mouse|mouses|rat[oó]n|ratones)\b/i.test(s) && !/\b(pad|alfombrilla)\b/i.test(s)) {
     return {
@@ -8203,6 +8280,9 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
   );
   const cleanLatest = userOnlyLatest.toLowerCase();
   if (isSimpleConversationalMessage(cleanLatest)) {
+    return "";
+  }
+  if (isRepairOrWorkshopMessage(cleanLatest)) {
     return "";
   }
   const isSingleModelOrSelection = isDiscountInquiry(cleanLatest) || isPositionalOrNumberSelection(cleanLatest) || hasSpecificModelCodeInText(cleanLatest);
@@ -11474,8 +11554,8 @@ function resolveHumanOrTechnicianEscalation(conv, targetCustomerMsg, baseCustome
   );
   const isGeneralRepairQuestion = /\b(reparan|hacen reparaciones|arreglan laptops|arreglan computadoras|tienen servicio tecnico|tienen taller)\b/i.test(
     norm
-  ) && norm.length < 45;
-  const isSpecificRepairOrWorkshopQuery = /\b(seguimiento al equipo|seguimiento de equipo|seguimiento a la|mi equipo|mi laptop|mi pc|que me dicen de la pc|que me dicen de la laptop|que me dicen del equipo|ya esta lista|ya esta listo|lista para retirar|pasar a retirar|ir a retirarla|ir a retirarlo|el disco que deje|la laptop que deje|el equipo que deje|puerto danado|no lee la ram|no lee las ram|memoria ram nueva o no|se le puso una|que sera lo que tiene|no enciende|no prende|no da video|pantalla rota|pantalla danada|cambiar pantalla|cambiar teclado|cambiar bateria|bisagra|se apaga|se calienta|esto no me abre|no me abre|calibrar|diagnosticando|reparacion|reparar|arreglar)\b/i.test(
+  ) && norm.length < 45 && !/\b(deje|lleve|traje|mi pc|mi laptop|mi equipo|arreglando|reparando|lista|listo|retirar|recoger)\b/i.test(norm);
+  const isSpecificRepairOrWorkshopQuery = !isGeneralRepairQuestion && isRepairOrWorkshopMessage(rawText) || /\b(seguimiento al equipo|seguimiento de equipo|seguimiento a la|mi equipo|mi laptop|mi pc|que me dicen de la pc|que me dicen de la laptop|que me dicen del equipo|ya esta lista|ya esta listo|lista para retirar|pasar a retirar|ir a retirarla|ir a retirarlo|el disco que deje|la laptop que deje|el equipo que deje|una pc que deje|una laptop que deje|la pc que deje|puerto danado|no lee la ram|no lee las ram|memoria ram nueva o no|se le puso una|que sera lo que tiene|no enciende|no prende|no da video|pantalla rota|pantalla danada|cambiar pantalla|cambiar teclado|cambiar bateria|bisagra|se apaga|se calienta|esto no me abre|no me abre|calibrar|diagnosticando|reparacion|reparar|reparando|repararon|arreglar|arreglando|arreglaron)\b/i.test(
     norm
   );
   const hasActiveWorkshopThreadInHistory = /\b(seguimiento al equipo|seguimiento de equipo|aun no esta lista|esta montado|esta armado|estamos diagnosticando|estamos verificando|proceder a armar|no lee las ram|puerto danado|disco que dejaste)\b/i.test(
@@ -11766,7 +11846,7 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
     return buildFastConversationalSystemInstruction(conv);
   }
   let customMasterPrompt = (appConfig.aiProvider?.systemPrompt || "").trim();
-  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA"))) {
+  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA") || !customMasterPrompt.includes("JERARQU\xCDA ESTRICTA DE DECISI\xD3N"))) {
     customMasterPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
     if (appConfig.aiProvider) {
       appConfig.aiProvider.systemPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
@@ -11781,13 +11861,17 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
     lastMsg?.quotedMessage?.aiAnalysis || ""
   ].filter(Boolean).join("\n");
   const recentConversationText = (conv?.messages || []).filter((m) => m.sender === "customer").slice(-6).reverse().map((m) => [m.transcription || m.content || "", m.aiAnalysis || ""].filter(Boolean).join(" ")).join("\n");
-  const relevantHighlight = getRelevantProductsHighlight(latestQuery, quotedContext, recentConversationText);
+  const isRepairQuery = isRepairOrWorkshopMessage(latestQuery);
+  const relevantHighlight = isRepairQuery ? "" : getRelevantProductsHighlight(latestQuery, quotedContext, recentConversationText);
   const inStock = products.filter((p) => p.virtual_available > 0 && p.list_price > 1);
   const inStockCount = inStock.length;
   const laptopCount = inStock.filter((p) => p.category === "laptop").length;
   const monitorCount = inStock.filter((p) => p.category === "monitor").length;
   const printerCount = inStock.filter((p) => p.category === "impresora").length;
-  const compactOverview = `RESUMEN EJECUTIVO DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock f\xEDsico en Av. Charles de Gaulle #133):
+  const compactOverview = isRepairQuery ? `\u{1F527} [MODO SERVICIO T\xC9CNICO / REPARACI\xD3N ACTIVO]:
+- El cliente est\xE1 consultando por un equipo en reparaci\xF3n o servicio t\xE9cnico ("${latestQuery.slice(0, 120)}").
+- EST\xC1 TERMINANTEMENTE PROHIBIDO mostrar cat\xE1logos o precios de laptops en venta.
+- Aplica exclusivamente la SECCI\xD3N 20 del Prompt Principal (Escalamiento a T\xE9cnico 18492588738).` : `RESUMEN EJECUTIVO DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock f\xEDsico en Av. Charles de Gaulle #133):
 - Laptops y Port\xE1tiles en stock: ${laptopCount} modelos (Dell, Lenovo ThinkPad, HP, Asus, Acer, Chromebooks desde RD$4,000 hasta ejecutivas y gaming).
 - Monitores: ${monitorCount} modelos disponibles.
 - Impresoras: ${printerCount} modelos disponibles.
@@ -11802,7 +11886,7 @@ ${relevantHighlight}` : compactOverview;
   const isPhoneMissingOrLid = detectedPhone === "NO DISPONIBLE" || detectedPhone.length < 10;
   const orderPhoneValidationDirective = isPhoneMissingOrLid ? `
 
-\u26A0\uFE0F INSTRUCCI\xD3N OBLIGATORIA DEL SISTEMA PARA PEDIDOS:
+\u26A0\uFE0F INSTRUCCI\xD3N OBLIGATORIA DEL SISTEMA PARA PEDIDOS Y COTIZACIONES:
 El cliente actual NO TIENE un n\xFAmero telef\xF3nico verificado (solo dispone de ID t\xE9cnico de WhatsApp o nombre de usuario).
 Si el cliente expresa intenci\xF3n de comprar, apartar, cotizar o hacer un pedido:
 1. DEBES PAUSAR LA ORDEN Y PEDIR SU N\xDAMERO DE TEL\xC9FONO O WHATSAPP ("\xA1Con gusto! Para poder generar tu cotizaci\xF3n y registrar tu orden en el sistema, \xBFme confirmas por favor tu n\xFAmero de WhatsApp o tel\xE9fono de contacto?").
@@ -11813,31 +11897,48 @@ Si el cliente expresa intenci\xF3n de comprar, apartar, cotizar o hacer un pedid
   const customerOrders = salesOrders.filter(
     (o) => cleanPhone && o.clientPhone.includes(cleanPhone)
   );
-  const crmCustomerContext = `
-
-# CONTEXTO EN TIEMPO REAL DEL CLIENTE EN VENDEM\xC1 CRM
+  const crmCustomerContext = `# APARTADO 3.1 \u2014 FICHA EN TIEMPO REAL DEL CLIENTE EN VENDEM\xC1 CRM
 - Nombre en WhatsApp: ${conv?.customerName || "Cliente"}
 - Tel\xE9fono verificado: ${detectedPhone}
 - Estado del Cliente: ${clientStatusText}
 - Zona estimada: ${customerRecord?.zone || conv?.zone || "Por confirmar"}
 - Direcci\xF3n registrada: ${customerRecord?.address || "No proporcionada a\xFAn"}
 - Intereses detectados: ${(conv?.detectedProducts || []).join(", ") || "Explorando cat\xE1logo"}
-- Pedidos previos en CRM: ${customerOrders.length > 0 ? customerOrders.map((o) => `${o.id} (${o.products} - RD$${o.totalAmount.toLocaleString()} - Estado: ${o.status})`).join("; ") : "Ninguno a\xFAn"}${orderPhoneValidationDirective}`;
+- Cotizaciones / Pedidos previos en CRM: ${customerOrders.length > 0 ? customerOrders.map((o) => `${o.id} (${o.products} - RD$${o.totalAmount.toLocaleString()} - Estado: ${o.status})`).join("; ") : "Ninguno a\xFAn"}${orderPhoneValidationDirective}`;
   const rdTimeContext = getDominicanTimeContext(getEffectiveCurrentDate(), appConfig.holidayOverrides || []);
   const rdTimePromptBlock = buildDominicanTimePromptContext(getEffectiveCurrentDate(), appConfig.holidayOverrides || []);
   const statusPromptBlock = formatActiveWhatsAppStatusesPrompt();
-  const hasInventoryPlaceholder = /\{\{\s*(\$json\.inventario_completo|INVENTARIO_COMPLETO)\s*\}\}/.test(rawTemplate);
-  const hasLearnedPlaceholder = /\{\{\s*APRENDIZAJE_CEREBRO_IA\s*\}\}/.test(rawTemplate);
-  const filledInstruction = rdTimePromptBlock + "\n\n" + statusPromptBlock + "\n\n" + rawTemplate.replace(/\{\{\s*\$json\.telefono_cliente[^}]*\}\}/g, detectedPhone).replace(/\{\{TELEFONO_CLIENTE\}\}/g, detectedPhone).replace(/\{\{\s*\$json\.inventario_completo\s*\}\}/g, inventoryContext).replace(/\{\{INVENTARIO_COMPLETO\}\}/g, inventoryContext).replace(/\{\{APRENDIZAJE_CEREBRO_IA\}\}/g, learnedContext).replace(/\{\{ESTADOS_WHATSAPP_ACTIVOS\}\}/g, statusPromptBlock).replace(/\{\{HORA_RD\}\}/g, rdTimeContext.time12).replace(/\{\{FECHA_RD\}\}/g, rdTimeContext.fullDateStr).replace(/\{\{ESTADO_NEGOCIO\}\}/g, rdTimeContext.statusSummary).replace(/\{\{PROXIMA_APERTURA\}\}/g, rdTimeContext.nextOpeningStr).replace(/\{\{CONTEXTO_HORARIO_RD\}\}/g, rdTimePromptBlock) + (!hasInventoryPlaceholder ? `
+  const renderedMasterPrompt = rawTemplate.replace(/\{\{\s*\$json\.telefono_cliente[^}]*\}\}/g, detectedPhone).replace(/\{\{TELEFONO_CLIENTE\}\}/g, detectedPhone).replace(/\{\{\s*\$json\.inventario_completo\s*\}\}/g, "[Ver Apartado 3.2 \u2014 Inventario Din\xE1mico de Odoo al final]").replace(/\{\{INVENTARIO_COMPLETO\}\}/g, "[Ver Apartado 3.2 \u2014 Inventario Din\xE1mico de Odoo al final]").replace(/\{\{APRENDIZAJE_CEREBRO_IA\}\}/g, "[Ver Nivel 2 \u2014 Cerebro IA inmediatamente debajo del Prompt Principal]").replace(/\{\{ESTADOS_WHATSAPP_ACTIVOS\}\}/g, "[Ver Apartado 3.3 \u2014 Estados de WhatsApp Activos al final]").replace(/\{\{HORA_RD\}\}/g, rdTimeContext.time12).replace(/\{\{FECHA_RD\}\}/g, rdTimeContext.fullDateStr).replace(/\{\{ESTADO_NEGOCIO\}\}/g, rdTimeContext.statusSummary).replace(/\{\{PROXIMA_APERTURA\}\}/g, rdTimeContext.nextOpeningStr).replace(/\{\{CONTEXTO_HORARIO_RD\}\}/g, rdTimePromptBlock);
+  const filledInstruction = `================================================================================
+\u{1F947} NIVEL 1 (PRIORIDAD M\xC1XIMA): PAR\xC1METROS DEL PROMPT PRINCIPAL Y ENRUTADOR DE INTENCI\xD3N
+================================================================================
 
-# INVENTARIO REAL DE ODOO EN TIEMPO REAL:
-${inventoryContext}` : "") + (!hasLearnedPlaceholder && learnedContext ? `
+` + renderedMasterPrompt + (extraCustomInstructions ? `
 
-# APRENDIZAJES Y T\xC1CTICAS DE CHATS ANTERIORES (CEREBRO IA):
-${learnedContext}` : "") + (extraCustomInstructions ? `
+### INSTRUCCIONES PERSONALIZADAS ADICIONALES DEL ADMINISTRADOR:
+${extraCustomInstructions}` : "") + `
 
-# INSTRUCCIONES PERSONALIZADAS ADICIONALES DEL ADMINISTRADOR:
-${extraCustomInstructions}` : "") + crmCustomerContext;
+================================================================================
+\u{1F948} NIVEL 2 (SEGUNDA PRIORIDAD): CEREBRO IA \u2014 APRENDIZAJES DE CONVERSACIONES EXITOSAS
+================================================================================
+Revisa lo que ha funcionado bien en conversaciones anteriores y apl\xEDcalo seg\xFAn la ruta definida por el Prompt Principal:
+
+` + (learnedContext || "Sin aprendizajes adicionales registrados a\xFAn; aplica estrictamente el Prompt Principal.") + `
+
+================================================================================
+\u{1F949} NIVEL 3 (TERCERA PRIORIDAD): DEM\xC1S APARTADOS OPERATIVOS Y DATOS EN TIEMPO REAL
+================================================================================
+
+` + crmCustomerContext + `
+
+# APARTADO 3.2 \u2014 INVENTARIO REAL DE ODOO EN TIEMPO REAL:
+${inventoryContext}
+
+# APARTADO 3.3 \u2014 ESTADOS DE WHATSAPP ACTIVOS (STORIES):
+${statusPromptBlock}
+
+# APARTADO 3.4 \u2014 HORA OFICIAL Y ESTADO OPERATIVO EN REP\xDABLICA DOMINICANA (UTC-4):
+${rdTimePromptBlock}`;
   return filledInstruction;
 }
 function buildChatHistoryTurns(conv) {
@@ -11950,6 +12051,15 @@ async function processAndExecuteCrmTools(rawAiResponse, conv) {
                 if (partnerResult?.id) lastPartnerId = partnerResult.id;
               }
               const partnerIdToUse = lastPartnerId || 1;
+              const requestedName = String(params.nombre_producto || params.producto || "").trim();
+              const requestedId = Number(params.product_id || 0);
+              const matchedProduct = (requestedId > 0 ? products.find((p) => p.variantId === requestedId || p.id === requestedId) : void 0) || (requestedName ? products.find(
+                (p) => p.name.toLowerCase() === requestedName.toLowerCase() || p.name.toLowerCase().includes(requestedName.toLowerCase()) || requestedName.toLowerCase().includes(p.name.toLowerCase())
+              ) : void 0);
+              const resolvedProductId = matchedProduct?.variantId || matchedProduct?.id || requestedId || products[0]?.variantId || 1042;
+              const rawPriceStr = String(params.precio || "").replace(/[^\d.]/g, "");
+              const resolvedPrice = matchedProduct?.list_price || (rawPriceStr && Number(rawPriceStr) > 100 ? Number(rawPriceStr) : 15e3);
+              const resolvedProductName = matchedProduct?.name || requestedName || "Producto Todo Lapto";
               const orderId = await callOdoo("object", "execute_kw", [
                 appConfig.odoo.db,
                 appConfig.odoo.uid,
@@ -11960,16 +12070,16 @@ async function processAndExecuteCrmTools(rawAiResponse, conv) {
                   {
                     partner_id: partnerIdToUse,
                     origin: `WhatsApp CRM - ${params.metodo_pago || "Contra Entrega"}`,
-                    note: `<p>WhatsApp CRM | Tel: ${stdPhone} | Direcci\xF3n: ${params.direccion || ""}</p>`,
+                    note: `<p>WhatsApp CRM | Tel: ${stdPhone} | Direcci\xF3n: ${params.direccion || "Tienda / Santo Domingo"}</p>`,
                     order_line: [
                       [
                         0,
                         0,
                         {
-                          product_id: Number(params.product_id) || products[0]?.variantId || 1042,
+                          product_id: resolvedProductId,
                           product_uom_qty: 1,
-                          price_unit: Number(String(params.precio || 0).replace(/,/g, "")) || 15e3,
-                          name: params.nombre_producto || "Producto Todo Lapto"
+                          price_unit: resolvedPrice,
+                          name: resolvedProductName
                         }
                       ]
                     ]
@@ -11980,6 +12090,26 @@ async function processAndExecuteCrmTools(rawAiResponse, conv) {
                 createdOdooOrderId = orderId;
               }
               toolsExecuted.push("odoo_crear_cotizacion");
+              const hasRegistrarPedidoInBlock = actionList.some((a) => (a.tool || a.name) === "registrar_pedido");
+              if (!hasRegistrarPedidoInBlock) {
+                const autoOrder = {
+                  id: createdOdooOrderId ? `COT-${createdOdooOrderId}` : `COT-${Date.now()}`,
+                  odooOrderId: createdOdooOrderId,
+                  clientName: conv?.customerName || "Cliente WhatsApp",
+                  clientPhone: stdPhone,
+                  products: `${resolvedProductName} RD$${resolvedPrice.toLocaleString()}`,
+                  totalAmount: resolvedPrice,
+                  paymentMethod: String(params.metodo_pago || "").toLowerCase().includes("transferencia") ? "transferencia" : "contra_entrega",
+                  status: "pendiente",
+                  address: params.direccion || "Santo Domingo",
+                  createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+                  updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+                };
+                salesOrders.unshift(autoOrder);
+                autoSyncOrderToSupabase(autoOrder, appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {
+                });
+                broadcastEvent("new_order", autoOrder);
+              }
             } catch (e) {
               console.warn("[CRM Tool odoo_crear_cotizacion error]:", e.message);
             }
@@ -11988,13 +12118,20 @@ async function processAndExecuteCrmTools(rawAiResponse, conv) {
           if (!stdPhone || stdPhone.length < 10) {
             console.warn(`[CRM Tool registrar_pedido Guard]: Pausando registro de pedido en CRM: el cliente no tiene un tel\xE9fono v\xE1lido (${stdPhone || "vac\xEDo"}).`);
           } else {
+            const rawProdStr = String(params.producto || params.nombre_producto || "Producto Todo Lapto");
+            const rdPriceMatch = rawProdStr.match(/RD\$\s*([\d,]+(?:\.\d+)?)/i);
+            const matchedProd = products.find(
+              (p) => rawProdStr.toLowerCase().includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(rawProdStr.replace(/RD\$.*$/i, "").trim().toLowerCase())
+            );
+            const explicitPrice = Number(String(params.precio || "").replace(/[^\d.]/g, ""));
+            const parsedAmount = (rdPriceMatch ? Number(rdPriceMatch[1].replace(/,/g, "")) : 0) || (explicitPrice > 100 ? explicitPrice : 0) || matchedProd?.list_price || 0;
             const newOrder = {
-              id: `PED-${Date.now()}`,
+              id: createdOdooOrderId ? `PED-${createdOdooOrderId}` : `PED-${Date.now()}`,
               odooOrderId: createdOdooOrderId || params.odoo_order_id,
               clientName: conv?.customerName || "Cliente WhatsApp",
               clientPhone: stdPhone,
-              products: params.producto || "Producto Todo Lapto",
-              totalAmount: Number(String(params.producto || "").replace(/[^\d.]/g, "")) || 0,
+              products: rawProdStr,
+              totalAmount: parsedAmount,
               paymentMethod: String(params.metodo_pago || "").toLowerCase().includes("transferencia") ? "transferencia" : "contra_entrega",
               status: String(params.estado || "").toLowerCase().includes("aprobado") ? "aprobado" : "pendiente",
               address: params.direccion || "Santo Domingo",
@@ -12002,6 +12139,9 @@ async function processAndExecuteCrmTools(rawAiResponse, conv) {
               updatedAt: (/* @__PURE__ */ new Date()).toISOString()
             };
             salesOrders.unshift(newOrder);
+            autoSyncOrderToSupabase(newOrder, appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {
+            });
+            broadcastEvent("new_order", newOrder);
             toolsExecuted.push("registrar_pedido");
           }
         } else if (toolName === "notificar_equipo") {
@@ -12531,13 +12671,14 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
     const genericFamily = humanOrTechEscalation ? null : detectGenericProductFamily(baseCustomerText);
     const catalogBlockMatch = systemInstruction.match(/<!-- \[CATALOG_BLOCK_START\] -->\s*([\s\S]*?)\s*<!-- \[CATALOG_BLOCK_END\] -->/) || (genericFamily ? getRelevantProductsHighlight(baseCustomerText, targetCustomerMsg.quotedMessage?.text || "", "").match(/<!-- \[CATALOG_BLOCK_START\] -->\s*([\s\S]*?)\s*<!-- \[CATALOG_BLOCK_END\] -->/) : null);
     const normalizedForIntent = (baseCustomerText || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const isRepairOrPickupQuery = /\b(reparacion|reparar|arreglar|taller|lista para|listo para|ir a retirar|retirarla|retirarlo|recoger|recogerla|mi pc|mi laptop|mi equipo|que me dicen de|ya esta lista|ya esta listo)\b/i.test(
+    const isRepairOrPickupQuery = isRepairOrWorkshopMessage(baseCustomerText) || /\b(reparacion|reparar|reparando|repararon|arreglar|arreglando|arreglaron|taller|lista para|listo para|ir a retirar|retirarla|retirarlo|recoger|recogerla|mi pc|mi laptop|mi equipo|que me dicen de|ya esta lista|ya esta listo)\b/i.test(
       normalizedForIntent
     );
+    const isQuotationOrBuyQuery = isQuotationOrPurchaseIntent(baseCustomerText);
     const isUseCaseRecommendationQuery = /\b(oficina|diseno|arquitectura|ingenier|programacion|gaming|juego|juegos|universidad|estudio|estudiantes|trabajo|contabilidad|algunos de los modelos|me funcionen|para mi|recomend|cual me recomiendas|cual es mejor|presupuesto|economica|barata|baratas)\b/i.test(
       normalizedForIntent
     );
-    const isGenericCategoryInquiry = !storeAnswer && !hasQuote && !isStatusReply && !isRepairOrPickupQuery && !isUseCaseRecommendationQuery && !directSelectionOrDiscount && !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) && !isDiscountInquiry(baseCustomerText) && !isPositionalOrNumberSelection(baseCustomerText) && !hasSpecificModelCodeInText(baseCustomerText) && (targetCustomerMsg.type !== "audio" || Boolean(targetCustomerMsg.transcription)) && targetCustomerMsg.type !== "image" && targetCustomerMsg.type !== "video" && (Boolean(genericFamily) || /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
+    const isGenericCategoryInquiry = !storeAnswer && !hasQuote && !isStatusReply && !isRepairOrPickupQuery && !isQuotationOrBuyQuery && !isUseCaseRecommendationQuery && !directSelectionOrDiscount && !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) && !isDiscountInquiry(baseCustomerText) && !isPositionalOrNumberSelection(baseCustomerText) && !hasSpecificModelCodeInText(baseCustomerText) && (targetCustomerMsg.type !== "audio" || Boolean(targetCustomerMsg.transcription)) && targetCustomerMsg.type !== "image" && targetCustomerMsg.type !== "video" && (Boolean(genericFamily) || /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
       normalizedForIntent
     ));
     if (humanOrTechEscalation) {
