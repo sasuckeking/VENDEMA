@@ -3084,7 +3084,7 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
       }
     }
 
-    const availableVariantsByTmplId = new Map<number, { configs: string[]; freeQty: number }>();
+    const availableVariantsByTmplId = new Map<number, { configs: string[]; freeQty: number; minPrice: number; variantId: number }>();
     if (Array.isArray(odooProductRecords) && odooProductRecords.length > 0) {
       const tmplIds = odooProductRecords.map((r: any) => r.id).filter(Boolean);
       try {
@@ -3095,7 +3095,7 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
           'product.product',
           'search_read',
           [[['product_tmpl_id', 'in', tmplIds], ['free_qty', '>', 0]]],
-          { fields: ['id', 'product_tmpl_id', 'display_name', 'free_qty'], limit: 1500, context: odooContext },
+          { fields: ['id', 'product_tmpl_id', 'display_name', 'free_qty', 'lst_price'], limit: 1500, context: odooContext },
         ]);
         if (Array.isArray(inStockVariants)) {
           for (const v of inStockVariants) {
@@ -3103,8 +3103,18 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
             if (!tmplId) continue;
             const freeQ = Math.max(0, Number(v.free_qty) || 0);
             if (freeQ <= 0) continue;
-            const entry = availableVariantsByTmplId.get(tmplId) || { configs: [], freeQty: 0 };
+            const vPrice = Number(v.lst_price) || 0;
+            const entry = availableVariantsByTmplId.get(tmplId) || {
+              configs: [],
+              freeQty: 0,
+              minPrice: vPrice > 0 ? vPrice : 0,
+              variantId: v.id,
+            };
             entry.freeQty += freeQ;
+            if (vPrice > 0 && (entry.minPrice <= 0 || vPrice < entry.minPrice)) {
+              entry.minPrice = vPrice;
+              entry.variantId = v.id;
+            }
             const cfgMatch = String(v.display_name || '').match(/\(([^()]+)\)\s*$/);
             if (cfgMatch && cfgMatch[1] && !entry.configs.includes(cfgMatch[1].trim())) {
               entry.configs.push(cfgMatch[1].trim());
@@ -3120,6 +3130,7 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
     const mapOdooRecordToProductItem = (p: any): ProductItem => {
       const varInfo = availableVariantsByTmplId.get(p.id);
       const totalStock = varInfo ? varInfo.freeQty : Math.max(0, Number(p.virtual_available) || 0);
+      const effectivePrice = varInfo && varInfo.minPrice > 0 ? varInfo.minPrice : Number(p.list_price) || 0;
           const odooCatName = Array.isArray(p.categ_id) ? String(p.categ_id[1] || '') : '';
           const odooBrandName = Array.isArray(p.brand_id) ? String(p.brand_id[1] || '') : '';
           const cat = categorizeOdooProduct(p.name || '', odooCatName);
@@ -3179,9 +3190,9 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
 
           return {
             id: p.id,
-            variantId: Array.isArray(p.product_variant_id) ? p.product_variant_id[0] : p.id,
+            variantId: varInfo?.variantId || (Array.isArray(p.product_variant_id) ? p.product_variant_id[0] : p.id),
             name: (p.name || '').trim(),
-            list_price: Number(p.list_price) || 0,
+            list_price: effectivePrice,
             virtual_available: totalStock,
             vitrinaStock: totalStock,
             almacenStock: totalStock,
