@@ -4278,7 +4278,13 @@ function loadPersistedConversations(): void {
             !isSyntheticTestArtifact(c.sessionId) &&
             !isSyntheticTestArtifact(c.customerName)
         );
+        const nowMs = Date.now();
         for (const c of conversations) {
+          // Auto-expire stale human/tech pauses older than 4 hours so conversations don't stay stuck in Humano across days
+          const lastMs = c.lastTimestamp ? new Date(c.lastTimestamp).getTime() : 0;
+          if (c.aiEnabled === false && lastMs > 0 && nowMs - lastMs > 4 * 60 * 60 * 1000) {
+            c.aiEnabled = true;
+          }
           if (c.aiEnabled !== undefined) {
             aiEnabledBySession.set(c.sessionId, c.aiEnabled);
             if (c.customerPhone) aiEnabledBySession.set(c.customerPhone, c.aiEnabled);
@@ -11720,7 +11726,7 @@ function isGeneralStoreOfferOrCategoriesQuery(raw: string): boolean {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
-  return /\b(cuales\s+productos|que\s+productos|productos\s+tienes|productos\s+tienen|ofreceme\s+tus\s+productos|ofreceme\s+tus\s+servicios|que\s+servicios|servicios\s+tienes|servicios\s+ofrecen|que\s+venden|que\s+ofrecen|que\s+articulos|que\s+tienen\s+en\s+venta|ver\s+tus\s+productos)\b/i.test(
+  return /\b(cuales\s+productos|que\s+productos|productos\s+tienes|productos\s+tienen|ofreceme\s+tus\s+productos|ofreceme\s+tus\s+servicios|tus\s+productos|tus\s+servicios|que\s+servicios|servicios\s+tienes|servicios\s+ofrecen|que\s+venden|que\s+ofrecen|que\s+articulos|que\s+tienen\s+en\s+venta|ver\s+tus\s+productos)\b/i.test(
     norm
   );
 }
@@ -11730,8 +11736,8 @@ function buildGeneralStoreOfferSummary(conv?: Conversation, rawQuery = ''): stri
   const namePart = customerName ? `, ${customerName}` : '';
   const inStock = products.filter(p => p.virtual_available > 0 && p.list_price > 1);
   const laptops = [...inStock.filter(p => p.category === 'laptop')].sort((a, b) => a.list_price - b.list_price);
-  const printers = [...inStock.filter(p => p.category === 'impresora')].sort((a, b) => a.list_price - b.list_price);
-  const monitors = [...inStock.filter(p => p.category === 'monitor')].sort((a, b) => a.list_price - b.list_price);
+  const printers = [...inStock.filter(p => p.category === 'impresora' && !isCableOrWiringItem(p.name, p.odooCategory))].sort((a, b) => a.list_price - b.list_price);
+  const monitors = [...inStock.filter(p => p.category === 'monitor' && !isCableOrWiringItem(p.name, p.odooCategory) && p.list_price >= 1500)].sort((a, b) => a.list_price - b.list_price);
 
   const minLaptop = laptops[0]?.list_price || 4000;
   const maxLaptop = laptops[laptops.length - 1]?.list_price || 28000;
