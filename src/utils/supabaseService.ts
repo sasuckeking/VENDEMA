@@ -1554,3 +1554,17 @@ export async function isChatAiPausedInSupabase(
     return false;
   }
 }
+
+export async function resetAllPausedAiContactsInSupabase(
+  url?: string,
+  anonKey?: string
+): Promise<void> {
+  const client = getSupabaseClient(url, anonKey);
+  if (!client) return;
+  try {
+    await client
+      .from('contactos_whatsapp')
+      .update({ ai_enabled: true })
+      .eq('ai_enabled', false);
+  } catch {}
+}

@@ -66,7 +66,8 @@ import {
   autoSyncCustomerToSupabase,
   syncChatAiEnabledToSupabase,
   loadPausedAiContactsFromSupabase,
-  isChatAiPausedInSupabase
+  isChatAiPausedInSupabase,
+  resetAllPausedAiContactsInSupabase
 } from './src/utils/supabaseService.ts';
 
 dotenv.config();
@@ -4249,6 +4250,8 @@ function clearAllChatsOnWhatsAppDisconnect(disconnectedState = 'close', forceWip
     relatedJidsBySession.clear();
     lastChatMessagesFetchBySession.clear();
     inFlightBotKeys.clear();
+    aiEnabledBySession.clear();
+    resetAllPausedAiContactsInSupabase(appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {});
     if (persistentJobQueue.length > 0) {
       persistentJobQueue = persistentJobQueue.filter(
         j => j.status === 'COMPLETED' || j.status === 'DEAD_LETTER'
@@ -4445,13 +4448,23 @@ async function syncEvolutionChats(forceWide = false): Promise<Conversation[]> {
           ? instList.find((i: any) => i.name === instance || i.instanceName === instance) || instList[0]
           : null;
         if (rec?.ownerJid && rec.ownerJid !== evolutionQrCache.ownerJid) {
-          const hadDifferentOwner = Boolean(evolutionQrCache.ownerJid);
-          console.log(`📱 [WhatsApp Connected Owner]: ${rec.ownerJid} (${rec.profileName || instance})`);
+          const persistedOwner = (appConfig.evolution as any).lastConnectedOwnerJid || '';
+          const isNewPhoneNumber = Boolean(persistedOwner && persistedOwner !== rec.ownerJid);
+          const hadDifferentOwner = Boolean(evolutionQrCache.ownerJid) && evolutionQrCache.ownerJid !== rec.ownerJid;
+          console.log(`📱 [WhatsApp Connected Owner]: ${rec.ownerJid} (${rec.profileName || instance})${isNewPhoneNumber ? ' [NÚMERO NUEVO DETECTADO]' : ''}`);
           evolutionQrCache.ownerJid = rec.ownerJid;
           evolutionQrCache.profileName = rec.profileName || evolutionQrCache.profileName;
           evolutionQrCache.profilePicUrl = rec.profilePicUrl || evolutionQrCache.profilePicUrl;
-          // Only advance botStartupCutoffMs if switching from a DIFFERENT connected phone number; never drop messages on initial boot!
-          if (hadDifferentOwner) {
+          (appConfig.evolution as any).lastConnectedOwnerJid = rec.ownerJid;
+          savePersistedConfig();
+          // When a new WhatsApp phone number is linked, reset all previous Humano/AI-pause locks so every incoming chat starts cleanly with IA Activa!
+          if (isNewPhoneNumber || hadDifferentOwner) {
+            aiEnabledBySession.clear();
+            for (const c of conversations) {
+              c.aiEnabled = true;
+            }
+            savePersistedConversations();
+            resetAllPausedAiContactsInSupabase(appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {});
             botStartupCutoffMs = getEffectiveCurrentDate().getTime() - 5000;
             isFirstEvolutionSync = true;
           }

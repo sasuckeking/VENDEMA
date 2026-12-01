@@ -2557,6 +2557,14 @@ async function isChatAiPausedInSupabase(keys, url, anonKey) {
     return false;
   }
 }
+async function resetAllPausedAiContactsInSupabase(url, anonKey) {
+  const client = getSupabaseClient(url, anonKey);
+  if (!client) return;
+  try {
+    await client.from("contactos_whatsapp").update({ ai_enabled: true }).eq("ai_enabled", false);
+  } catch {
+  }
+}
 
 // server.ts
 dotenv.config();
@@ -5847,6 +5855,9 @@ function clearAllChatsOnWhatsAppDisconnect(disconnectedState = "close", forceWip
     relatedJidsBySession.clear();
     lastChatMessagesFetchBySession.clear();
     inFlightBotKeys.clear();
+    aiEnabledBySession.clear();
+    resetAllPausedAiContactsInSupabase(appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {
+    });
     if (persistentJobQueue.length > 0) {
       persistentJobQueue = persistentJobQueue.filter(
         (j) => j.status === "COMPLETED" || j.status === "DEAD_LETTER"
@@ -5944,12 +5955,23 @@ async function syncEvolutionChats(forceWide = false) {
         const instList = await instRes.json().catch(() => []);
         const rec = Array.isArray(instList) ? instList.find((i) => i.name === instance || i.instanceName === instance) || instList[0] : null;
         if (rec?.ownerJid && rec.ownerJid !== evolutionQrCache.ownerJid) {
-          const hadDifferentOwner = Boolean(evolutionQrCache.ownerJid);
-          console.log(`\u{1F4F1} [WhatsApp Connected Owner]: ${rec.ownerJid} (${rec.profileName || instance})`);
+          const persistedOwner = appConfig.evolution.lastConnectedOwnerJid || "";
+          const isNewPhoneNumber = Boolean(persistedOwner && persistedOwner !== rec.ownerJid);
+          const hadDifferentOwner = Boolean(evolutionQrCache.ownerJid) && evolutionQrCache.ownerJid !== rec.ownerJid;
+          console.log(`\u{1F4F1} [WhatsApp Connected Owner]: ${rec.ownerJid} (${rec.profileName || instance})${isNewPhoneNumber ? " [N\xDAMERO NUEVO DETECTADO]" : ""}`);
           evolutionQrCache.ownerJid = rec.ownerJid;
           evolutionQrCache.profileName = rec.profileName || evolutionQrCache.profileName;
           evolutionQrCache.profilePicUrl = rec.profilePicUrl || evolutionQrCache.profilePicUrl;
-          if (hadDifferentOwner) {
+          appConfig.evolution.lastConnectedOwnerJid = rec.ownerJid;
+          savePersistedConfig();
+          if (isNewPhoneNumber || hadDifferentOwner) {
+            aiEnabledBySession.clear();
+            for (const c of conversations) {
+              c.aiEnabled = true;
+            }
+            savePersistedConversations();
+            resetAllPausedAiContactsInSupabase(appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {
+            });
             botStartupCutoffMs = getEffectiveCurrentDate().getTime() - 5e3;
             isFirstEvolutionSync = true;
           }
