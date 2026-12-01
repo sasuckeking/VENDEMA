@@ -11581,6 +11581,7 @@ function resolveCatalogItemAndModelReference(conv, rawUserText, quotedText = "")
   const ignoredTokens = /* @__PURE__ */ new Set([
     "laptop",
     "lapto",
+    "pc",
     "notebook",
     "chrobook",
     "chromebook",
@@ -11591,6 +11592,13 @@ function resolveCatalogItemAndModelReference(conv, rawUserText, quotedText = "")
     "todo",
     "en",
     "uno",
+    "i3",
+    "i5",
+    "i7",
+    "i9",
+    "ryzen",
+    "celeron",
+    "pentium",
     "impresora",
     "color",
     "wifi",
@@ -11644,7 +11652,7 @@ function resolveCatalogItemAndModelReference(conv, rawUserText, quotedText = "")
     for (const tk of pTokens) {
       const escaped = tk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       if (new RegExp(`\\b${escaped}\\b`, "i").test(combinedSearch)) {
-        const isAlphanumericModel = /\d/.test(tk) && !/^\d+(?:gb|tb|mm|w|v)$/i.test(tk);
+        const isAlphanumericModel = /\d/.test(tk) && !/^(?:\d+(?:gb|tb|mm|w|v)|i[3579])$/i.test(tk);
         score += isAlphanumericModel ? 10 : 4;
         if (isAlphanumericModel) matchedDistinctCode = true;
       }

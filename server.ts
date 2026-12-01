@@ -11428,7 +11428,8 @@ function resolveCatalogItemAndModelReference(
   const combinedSearch = normalizePhoneticProductText(`${rawUserText} ${effectiveQuoteForMatch}`).toLowerCase();
   const modelCodeMatches: { product: ProductItem; score: number; itemNumber?: number }[] = [];
   const ignoredTokens = new Set([
-    'laptop', 'lapto', 'notebook', 'chrobook', 'chromebook', 'touch', 'pro', 'con', 'para', 'todo', 'en', 'uno',
+    'laptop', 'lapto', 'pc', 'notebook', 'chrobook', 'chromebook', 'touch', 'pro', 'con', 'para', 'todo', 'en', 'uno',
+    'i3', 'i5', 'i7', 'i9', 'ryzen', 'celeron', 'pentium',
     'impresora', 'color', 'wifi', 'smart', 'app', 'copia', 'escaner', 'usb', 'type', 'sata', 'solid', 'state',
     'ssd', 'hdd', 'ram', 'gb', 'tb', 'negro', 'gris', 'plata', 'azul', 'rojo', 'blanco', 'de', 'la', 'el', 'los',
     'las', 'un', 'una', 'me', 'te', 'le', 'lo', 'se', 'es', 'al', 'del', 'por', 'sin', 'mas', 'muy', 'eso', 'esa'
@@ -11446,7 +11447,7 @@ function resolveCatalogItemAndModelReference(
     for (const tk of pTokens) {
       const escaped = tk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       if (new RegExp(`\\b${escaped}\\b`, 'i').test(combinedSearch)) {
-        const isAlphanumericModel = /\d/.test(tk) && !/^\d+(?:gb|tb|mm|w|v)$/i.test(tk);
+        const isAlphanumericModel = /\d/.test(tk) && !/^(?:\d+(?:gb|tb|mm|w|v)|i[3579])$/i.test(tk);
         score += isAlphanumericModel ? 10 : 4;
         if (isAlphanumericModel) matchedDistinctCode = true;
       }
