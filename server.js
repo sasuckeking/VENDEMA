@@ -585,7 +585,7 @@ Ejecuta \`notificar_equipo\` con \`tipo: "\u{1F527} CONSULTA DE SERVICIO TECNICO
 
 ## CASO B \u2014 PROBLEMA ESPEC\xCDFICO, EQUIPO DEJADO ARREGLANDO O SEGUIMIENTO DE REPARACI\xD3N EN TALLER (ej. "una pc que dej\xE9 arreglando", "mi pc", "arreglaron mi laptop?", "qu\xE9 me dicen del equipo", menciona da\xF1o, problema, pieza, falla espec\xEDfica, memoria RAM instalada, puerto da\xF1ado, o seguimiento de su equipo en reparaci\xF3n)
 1. **PROHIBICI\xD3N ABSOLUTA:** JAM\xC1S env\xEDes el cat\xE1logo de laptops en venta cuando el cliente menciona una PC o laptop que dej\xF3 arreglando o que tiene una falla.
-2. Ejecuta obligatoriamente \`notificar_equipo\` con \`tipo: "\u{1F527} SERVICIO TECNICO"\` (el sistema enviar\xE1 el mensaje de inmediato al WhatsApp del t\xE9cnico **18492588738** y pausar\xE1 el bot para que el t\xE9cnico tome el control) y responde EXACTAMENTE:
+2. Ejecuta obligatoriamente \`notificar_equipo\` con \`tipo: "\u{1F527} SERVICIO TECNICO"\` (el sistema enviar\xE1 el mensaje de inmediato al WhatsApp del t\xE9cnico **18492588738**, manteniendo la IA activa para cualquier otra consulta del cliente) y responde EXACTAMENTE:
 "\u{1F527} *\xA1Entendido! Ya notificamos a nuestro t\xE9cnico especialista.*
 
 Acabo de enviar tu consulta directamente a nuestro *departamento de servicio t\xE9cnico* para que el t\xE9cnico encargado revise tu caso y se comunique contigo en breve por esta misma v\xEDa.
@@ -11583,34 +11583,6 @@ async function notifyTechnicianAndTeam(alertText) {
     );
   }
 }
-function autoPauseChatAiForTechnicianHandoff(conv) {
-  conv.aiEnabled = false;
-  aiEnabledBySession.set(conv.sessionId, false);
-  if (conv.customerPhone) {
-    aiEnabledBySession.set(conv.customerPhone, false);
-    aiEnabledBySession.set(`${conv.customerPhone}@s.whatsapp.net`, false);
-  }
-  const contactKeys = getConversationContactKeys(conv);
-  for (const k of contactKeys) {
-    aiEnabledBySession.set(k, false);
-  }
-  savePersistedConversations();
-  syncChatAiEnabledToSupabase(
-    conv.customerPhone,
-    conv.sessionId,
-    conv.customerName,
-    false,
-    appConfig.supabase?.url,
-    appConfig.supabase?.anonKey
-  ).catch(() => {
-  });
-  broadcastEvent("chat_ai_toggled", {
-    sessionId: conv.sessionId,
-    customerPhone: conv.customerPhone,
-    aiEnabled: false
-  });
-  broadcastEvent("conversations_update", { count: conversations.length });
-}
 function resolveHumanOrTechnicianEscalation(conv, targetCustomerMsg, baseCustomerText) {
   const customerName = conv?.customerName && !isGenericContactName(conv.customerName) ? conv.customerName.trim() : "";
   const namePart = customerName ? `, ${customerName}` : "";
@@ -11646,13 +11618,13 @@ function resolveHumanOrTechnicianEscalation(conv, targetCustomerMsg, baseCustome
 \u{1F4CB} Contexto reciente:
 ${recentTranscript}
 
-\u{1F449} *Acci\xF3n:* La IA fue pausada autom\xE1ticamente en este chat para que el t\xE9cnico o asesor lo atienda directamente.`;
+\u{1F449} *Acci\xF3n:* Por favor atiende al cliente directamente por WhatsApp o desde el CRM.`;
     const reply = `\u{1F468}\u200D\u{1F527} *\xA1Claro que s\xED${namePart}!*
 
 Acabo de notificar y transferir tu conversaci\xF3n directamente a nuestro *t\xE9cnico especialista y equipo de atenci\xF3n personal* para que te atiendan ahora mismo por esta v\xEDa.
 
 \u23F0 En unos minutos nuestro t\xE9cnico te estar\xE1 respondiendo personalmente. \xA1Gracias por comunicarte con *Todo Lapto*! \u{1F60A}`;
-    return { reply, technicianAlertText: alertText, pauseAi: true };
+    return { reply, technicianAlertText: alertText, pauseAi: false };
   }
   if (isGeneralRepairQuestion && !isSpecificRepairOrWorkshopQuery && !hasActiveWorkshopThreadInHistory) {
     const alertText = `\u{1F514} *\u{1F527} CONSULTA DE SERVICIO T\xC9CNICO / REPARACI\xD3N*
@@ -11676,14 +11648,14 @@ Acabo de notificar y transferir tu conversaci\xF3n directamente a nuestro *t\xE9
 \u{1F4CB} Historial reciente del caso:
 ${recentTranscript}
 
-\u{1F449} *Acci\xF3n:* Por favor responde al cliente sobre su reparaci\xF3n. La IA qued\xF3 pausada en este chat para no interrumpir al t\xE9cnico.`;
+\u{1F449} *Acci\xF3n:* Por favor responde al cliente sobre su reparaci\xF3n.`;
     const reply = hasRecentTechnicianMessages ? `\u{1F527} *\xA1Mensaje recibido${namePart}!* Ya notifiqu\xE9 directamente al *t\xE9cnico* que est\xE1 a cargo de tu equipo con tu consulta para que te confirme y te explique todos los detalles ahora mismo por aqu\xED. \u{1F60A}` : `\u{1F527} *\xA1Entendido${namePart}! Ya notificamos a nuestro t\xE9cnico especialista.*
 
 Acabo de enviar tu mensaje directamente a nuestro *departamento de servicio t\xE9cnico* para que el t\xE9cnico encargado revise tu caso y te responda personalmente en breve por esta misma v\xEDa.
 
 \u{1F4CD} Taller y tienda f\xEDsica: *Av. Charles de Gaulle No. 133, Santo Domingo Este*.
 \u23F0 Tiempo de respuesta: en los pr\xF3ximos minutos en horario laboral. \xA1Gracias por contactar a *Todo Lapto*! \u{1F60A}`;
-    return { reply, technicianAlertText: alertText, pauseAi: true };
+    return { reply, technicianAlertText: alertText, pauseAi: false };
   }
   return null;
 }
@@ -12889,9 +12861,6 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
       toolsExecuted = ["notificar_equipo"];
       notifyTechnicianAndTeam(humanOrTechEscalation.technicianAlertText).catch(() => {
       });
-      if (humanOrTechEscalation.pauseAi) {
-        autoPauseChatAiForTechnicianHandoff(conv);
-      }
     } else if (isGeneralOfferQuery) {
       aiReply = buildGeneralStoreOfferSummary(conv, baseCustomerText);
       providerUsed = "openai";

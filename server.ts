@@ -11499,14 +11499,14 @@ function resolveHumanOrTechnicianEscalation(
       `📱 Teléfono: ${stdPhone}\n` +
       `💬 Mensaje del cliente: "${baseCustomerText}"\n` +
       `📋 Contexto reciente:\n${recentTranscript}\n\n` +
-      `👉 *Acción:* La IA fue pausada automáticamente en este chat para que el técnico o asesor lo atienda directamente.`;
+      `👉 *Acción:* Por favor atiende al cliente directamente por WhatsApp o desde el CRM.`;
 
     const reply =
       `👨‍🔧 *¡Claro que sí${namePart}!*\n\n` +
       `Acabo de notificar y transferir tu conversación directamente a nuestro *técnico especialista y equipo de atención personal* para que te atiendan ahora mismo por esta vía.\n\n` +
       `⏰ En unos minutos nuestro técnico te estará respondiendo personalmente. ¡Gracias por comunicarte con *Todo Lapto*! 😊`;
 
-    return { reply, technicianAlertText: alertText, pauseAi: true };
+    return { reply, technicianAlertText: alertText, pauseAi: false };
   }
 
   if (isGeneralRepairQuestion && !isSpecificRepairOrWorkshopQuery && !hasActiveWorkshopThreadInHistory) {
@@ -11531,7 +11531,7 @@ function resolveHumanOrTechnicianEscalation(
       `📱 Teléfono: ${stdPhone}\n` +
       `💬 Mensaje del cliente: "${baseCustomerText}"\n` +
       `📋 Historial reciente del caso:\n${recentTranscript}\n\n` +
-      `👉 *Acción:* Por favor responde al cliente sobre su reparación. La IA quedó pausada en este chat para no interrumpir al técnico.`;
+      `👉 *Acción:* Por favor responde al cliente sobre su reparación.`;
 
     const reply = hasRecentTechnicianMessages
       ? `🔧 *¡Mensaje recibido${namePart}!* Ya notifiqué directamente al *técnico* que está a cargo de tu equipo con tu consulta para que te confirme y te explique todos los detalles ahora mismo por aquí. 😊`
@@ -11540,7 +11540,7 @@ function resolveHumanOrTechnicianEscalation(
         `📍 Taller y tienda física: *Av. Charles de Gaulle No. 133, Santo Domingo Este*.\n` +
         `⏰ Tiempo de respuesta: en los próximos minutos en horario laboral. ¡Gracias por contactar a *Todo Lapto*! 😊`;
 
-    return { reply, technicianAlertText: alertText, pauseAi: true };
+    return { reply, technicianAlertText: alertText, pauseAi: false };
   }
 
   return null;
@@ -13137,9 +13137,6 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       modelUsed = 'technician-escalation-engine';
       toolsExecuted = ['notificar_equipo'];
       notifyTechnicianAndTeam(humanOrTechEscalation.technicianAlertText).catch(() => {});
-      if (humanOrTechEscalation.pauseAi) {
-        autoPauseChatAiForTechnicianHandoff(conv);
-      }
     } else if (isGeneralOfferQuery) {
       aiReply = buildGeneralStoreOfferSummary(conv, baseCustomerText);
       providerUsed = 'openai';
