@@ -5581,6 +5581,7 @@ function parseSingleEvolutionMessage(record, customerNameFallback) {
   };
 }
 var relatedJidsBySession = /* @__PURE__ */ new Map();
+var lastInboundLidBySession = /* @__PURE__ */ new Map();
 var lidToPhoneMap = /* @__PURE__ */ new Map();
 var LID_MAPPINGS_FILE = path.join(__dirname, ".vendema-lid-mappings.json");
 function loadLidMappings() {
@@ -6087,6 +6088,9 @@ async function syncEvolutionChats(forceWide = false) {
         if (remoteJid) jSet.add(remoteJid);
         if (rawAlt) jSet.add(rawAlt);
         relatedJidsBySession.set(conv.sessionId, jSet);
+        if (!key.fromMe && remoteJid.endsWith("@lid")) {
+          lastInboundLidBySession.set(conv.sessionId, remoteJid);
+        }
         conversations.unshift(conv);
         hasChanges = true;
       } else {
@@ -6094,6 +6098,9 @@ async function syncEvolutionChats(forceWide = false) {
         if (remoteJid) jSet.add(remoteJid);
         if (rawAlt) jSet.add(rawAlt);
         relatedJidsBySession.set(conv.sessionId, jSet);
+        if (!key.fromMe && remoteJid.endsWith("@lid")) {
+          lastInboundLidBySession.set(conv.sessionId, remoteJid);
+        }
         if (!isGenericContactName(pushName) && isGenericContactName(conv.customerName)) {
           conv.customerName = pushName;
           hasChanges = true;
@@ -6212,13 +6219,18 @@ async function syncEvolutionChats(forceWide = false) {
               jSet.add(remoteJid);
               if (rawAlt) jSet.add(rawAlt);
               relatedJidsBySession.set(newConv.sessionId, jSet);
+              if (!ch?.lastMessage?.key?.fromMe && remoteJid.endsWith("@lid")) {
+                lastInboundLidBySession.set(newConv.sessionId, remoteJid);
+              }
               conversations.push(newConv);
               hasChanges = true;
             } else {
               if (existing.sessionId !== canonicalSessionId && canonicalSessionId.endsWith("@s.whatsapp.net")) {
                 const oldSet = relatedJidsBySession.get(existing.sessionId);
+                const oldLid = lastInboundLidBySession.get(existing.sessionId);
                 existing.sessionId = canonicalSessionId;
                 if (oldSet) relatedJidsBySession.set(canonicalSessionId, oldSet);
+                if (oldLid) lastInboundLidBySession.set(canonicalSessionId, oldLid);
               }
               if (cleanPhone && cleanPhone.length <= 13) {
                 existing.customerPhone = cleanPhone;
@@ -6231,6 +6243,9 @@ async function syncEvolutionChats(forceWide = false) {
               jSet.add(remoteJid);
               if (rawAlt) jSet.add(rawAlt);
               relatedJidsBySession.set(existing.sessionId, jSet);
+              if (!ch?.lastMessage?.key?.fromMe && remoteJid.endsWith("@lid")) {
+                lastInboundLidBySession.set(existing.sessionId, remoteJid);
+              }
               if (parsedLastMsg && !isDuplicateChatMessage(existing.messages, parsedLastMsg)) {
                 existing.messages.push(parsedLastMsg);
                 existing.messages.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
@@ -7503,6 +7518,9 @@ function normalizeEvolutionTarget(numberOrJid) {
   if (!raw) return "";
   if (isWhatsAppGroup(raw)) return "";
   const cleanKey = raw.replace(/@.*$/, "").replace(/\D/g, "");
+  if (raw.endsWith("@lid") || cleanKey.length >= 14) {
+    return cleanKey ? `${cleanKey}@lid` : raw;
+  }
   const mappedPhone = lidToPhoneMap.get(raw) || (cleanKey ? lidToPhoneMap.get(cleanKey) : void 0);
   if (mappedPhone) {
     const cleanMapped = mappedPhone.replace(/\D/g, "");
@@ -7512,9 +7530,6 @@ function normalizeEvolutionTarget(numberOrJid) {
     return `${cleanMapped}@s.whatsapp.net`;
   }
   if (raw.includes("@")) return raw;
-  if (cleanKey.length >= 14) {
-    return `${cleanKey}@lid`;
-  }
   if (cleanKey.length === 10 && /^(809|829|849)/.test(cleanKey)) {
     return `1${cleanKey}@s.whatsapp.net`;
   }
@@ -7711,16 +7726,24 @@ async function sendEvolutionMessageToConversation(conv, text, delayMs = 1e3, isM
     return { ok: false };
   }
   const cleanPhone = (conv.customerPhone || "").replace(/\D/g, "");
+  const preferredLid = lastInboundLidBySession.get(conv.sessionId) || (conv.sessionId.endsWith("@lid") ? conv.sessionId : "");
+  const relatedLid = Array.from(relatedJidsBySession.get(conv.sessionId) || []).find((j) => j.endsWith("@lid")) || "";
+  const standardPhoneJid = cleanPhone.length >= 10 && cleanPhone.length <= 13 ? `${cleanPhone.length === 10 ? `1${cleanPhone}` : cleanPhone}@s.whatsapp.net` : "";
   let primaryTarget = "";
-  if (cleanPhone.length >= 10 && cleanPhone.length <= 13) {
-    const std = cleanPhone.length === 10 ? `1${cleanPhone}` : cleanPhone;
-    primaryTarget = `${std}@s.whatsapp.net`;
+  let fallbackTarget = "";
+  if (preferredLid && preferredLid.endsWith("@lid")) {
+    primaryTarget = preferredLid;
+    fallbackTarget = standardPhoneJid;
+  } else if (standardPhoneJid) {
+    primaryTarget = standardPhoneJid;
+    fallbackTarget = relatedLid;
   } else {
     const mappedPhone = lidToPhoneMap.get(conv.sessionId) || (cleanPhone ? lidToPhoneMap.get(cleanPhone) : void 0);
     if (mappedPhone) {
       const cleanM = mappedPhone.replace(/\D/g, "");
       const stdM = cleanM.length === 10 && /^(809|829|849)/.test(cleanM) ? `1${cleanM}` : cleanM;
       primaryTarget = `${stdM}@s.whatsapp.net`;
+      fallbackTarget = relatedLid;
     } else if (conv.sessionId && !conv.sessionId.includes("@lid")) {
       primaryTarget = conv.sessionId;
     } else if (cleanPhone) {
@@ -7731,7 +7754,14 @@ async function sendEvolutionMessageToConversation(conv, text, delayMs = 1e3, isM
   }
   const contactKeys = getConversationContactKeys(conv);
   const trimmedText = text.trim();
-  const result = await sendEvolutionMessageWithStatus(primaryTarget, text, delayMs, isManualAgent, quoted);
+  let result = await sendEvolutionMessageWithStatus(primaryTarget, text, delayMs, isManualAgent, quoted);
+  if (!result.ok && fallbackTarget && fallbackTarget !== primaryTarget) {
+    console.warn(`\u26A0\uFE0F [WhatsApp Fallback]: Fall\xF3 env\xEDo a ${primaryTarget}; reintentando con ${fallbackTarget}`);
+    result = await sendEvolutionMessageWithStatus(fallbackTarget, text, delayMs, isManualAgent, quoted);
+    if (result.ok) {
+      primaryTarget = fallbackTarget;
+    }
+  }
   if (result.ok) {
     if (!isManualAgent) {
       for (const k of contactKeys) {
@@ -13827,12 +13857,18 @@ var handleEvolutionWebhook = async (req, res) => {
       if (remoteJid) jSet.add(remoteJid);
       if (rawAlt) jSet.add(rawAlt);
       relatedJidsBySession.set(conv.sessionId, jSet);
+      if (remoteJid.endsWith("@lid")) {
+        lastInboundLidBySession.set(conv.sessionId, remoteJid);
+      }
       conversations.unshift(conv);
     } else {
       const jSet = relatedJidsBySession.get(conv.sessionId) || /* @__PURE__ */ new Set([conv.sessionId]);
       if (remoteJid) jSet.add(remoteJid);
       if (rawAlt) jSet.add(rawAlt);
       relatedJidsBySession.set(conv.sessionId, jSet);
+      if (remoteJid.endsWith("@lid")) {
+        lastInboundLidBySession.set(conv.sessionId, remoteJid);
+      }
       conv.lastTimestamp = parsedIncoming.timestamp;
       conv.lastMessagePreview = parsedIncoming.content;
       conv.lastMessageType = parsedIncoming.type;
