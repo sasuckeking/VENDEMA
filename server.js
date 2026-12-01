@@ -5885,6 +5885,10 @@ function loadPersistedConversations() {
         );
         const nowMs = Date.now();
         for (const c of conversations) {
+          if (!c.intentStatus) c.intentStatus = "explorando";
+          if (!Array.isArray(c.detectedProducts)) c.detectedProducts = [];
+          if (!Array.isArray(c.messages)) c.messages = [];
+          if (!c.zone) c.zone = "santo_domingo";
           const lastMs = c.lastTimestamp ? new Date(c.lastTimestamp).getTime() : 0;
           if (c.aiEnabled === false && lastMs > 0 && nowMs - lastMs > 4 * 60 * 60 * 1e3) {
             c.aiEnabled = true;

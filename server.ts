@@ -4283,6 +4283,10 @@ function loadPersistedConversations(): void {
         );
         const nowMs = Date.now();
         for (const c of conversations) {
+          if (!c.intentStatus) c.intentStatus = 'explorando';
+          if (!Array.isArray(c.detectedProducts)) c.detectedProducts = [];
+          if (!Array.isArray(c.messages)) c.messages = [];
+          if (!c.zone) c.zone = 'santo_domingo';
           // Auto-expire stale human/tech pauses older than 4 hours so conversations don't stay stuck in Humano across days
           const lastMs = c.lastTimestamp ? new Date(c.lastTimestamp).getTime() : 0;
           if (c.aiEnabled === false && lastMs > 0 && nowMs - lastMs > 4 * 60 * 60 * 1000) {

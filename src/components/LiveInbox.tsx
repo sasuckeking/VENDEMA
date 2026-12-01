@@ -1713,8 +1713,8 @@ export const LiveInbox: React.FC<LiveInboxProps> = ({
               <div>
                 <span className="text-slate-500 block text-[10px] mb-1">Productos Consultados</span>
                 <div className="flex flex-wrap gap-1">
-                  {activeConversation.detectedProducts.length > 0 ? (
-                    activeConversation.detectedProducts.map((p, idx) => (
+                  {(activeConversation.detectedProducts?.length || 0) > 0 ? (
+                    (activeConversation.detectedProducts || []).map((p, idx) => (
                       <span
                         key={idx}
                         className="px-2 py-0.5 rounded bg-lime-950/80 text-lime-300 border border-lime-800/60 text-[10px]"
