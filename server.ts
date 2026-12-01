@@ -2608,11 +2608,12 @@ function classifyProductUseCases(
     ) || price >= 16500;
 
   const isGamingCapable =
-    odooCategName.toLowerCase().includes('gaming') ||
-    /\bgaming\b|\bgamer\b|\bvictus\b|\balienware\b|\b10300h\b|\b6820hq\b|\bzbook\b|\benvy\s*x360\b|\bi7-10510u\b|\b16gb\b|\brgb\b/i.test(
-      combined
-    ) ||
-    price >= 20000;
+    !isChromebookOrBasic &&
+    (odooCategName.toLowerCase().includes('gaming') ||
+      /\bgaming\b|\bgamer\b|\bvictus\b|\balienware\b|\b10300h\b|\b6820hq\b|\bzbook\b|\benvy\s*x360\b|\bi7-10510u\b|\b16\s*gb\s*(?:de\s*)?ram\b|\brgb\b/i.test(
+        combined
+      ) ||
+      price >= 20000);
 
   if (isChromebookOrBasic) {
     useCases.push('Estudios / Escolar / Tareas / Uso Básico Diario');
@@ -12700,6 +12701,60 @@ async function processAndExecuteCrmTools(
   return { cleanText, toolsExecuted };
 }
 
+// Strict Anti-Hallucination Guard: ensures the AI never sends fake/out-of-stock URLs or invented models (e.g. HP Omen -1234, Dell G5 -5678)
+function enforceRealInventoryOnAiReply(
+  candidateReply: string,
+  userText: string,
+  fallbackCatalogBlock?: string
+): string {
+  if (!candidateReply) return candidateReply;
+  const realShopPaths = new Set(
+    products
+      .filter(p => p.virtual_available > 0 && p.website_url)
+      .map(p => String(p.website_url).trim().toLowerCase())
+  );
+
+  const urlMatches = candidateReply.match(/https?:\/\/(?:www\.)?todolapto\.com\.do(\/shop\/[^\s)\]]+)/gi) || [];
+  let hasFakeUrl = false;
+  for (const fullUrl of urlMatches) {
+    const pathMatch = fullUrl.match(/(\/shop\/[^\s)\]]+)/i);
+    const shopPath = (pathMatch?.[1] || '').replace(/[.,;!?]+$/, '').toLowerCase();
+    if (shopPath && !realShopPaths.has(shopPath)) {
+      hasFakeUrl = true;
+      break;
+    }
+  }
+
+  const lowerReply = candidateReply.toLowerCase();
+  const fakeGamingNames = ['hp omen', 'dell g5', 'legion 5', 'rog strix', 'acer nitro', 'hp-15-dw1085nr'];
+  const hasFakeModelName = fakeGamingNames.some(
+    fake => lowerReply.includes(fake) && !products.some(p => p.virtual_available > 0 && p.name.toLowerCase().includes(fake))
+  );
+
+  if (!hasFakeUrl && !hasFakeModelName) {
+    return candidateReply;
+  }
+
+  console.warn(`🛡️ [Anti-Hallucination Guard]: Bloqueada respuesta con producto/URL inexistente en Odoo (fakeUrl=${hasFakeUrl}, fakeModel=${hasFakeModelName}).`);
+  if (fallbackCatalogBlock && fallbackCatalogBlock.trim()) {
+    return fallbackCatalogBlock.trim();
+  }
+
+  const inStockLaptops = products
+    .filter(p => p.virtual_available > 0 && p.list_price > 1 && p.category === 'laptop')
+    .sort((a, b) => b.list_price - a.list_price);
+  const topPerf = inStockLaptops.slice(0, 5);
+  if (topPerf.length > 0) {
+    const listStr = topPerf.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join('\n\n');
+    const isGamingAsk = /\b(gaming|gamer|juego|juegos)\b/i.test(userText || '');
+    const intro = isGamingAsk
+      ? `Por el momento no tenemos laptops gamer con tarjeta dedicada RTX/GTX en stock físico, pero sí tenemos nuestros equipos reales más potentes disponibles en tienda y web:`
+      : `Aquí tienes las opciones reales disponibles en nuestro inventario actual de *Todo Lapto*:`;
+    return `${intro}\n\n${listStr}\n\n¿Te gustaría más detalles o apartar alguna de estas opciones reales? 🛒`;
+  }
+  return `Por el momento no tenemos ese modelo específico en stock. ¿Deseas que te muestre las laptops que sí tenemos disponibles hoy? 😊`;
+}
+
 // Unified Core Sales Bot Auto-Responder (Used by Queue Worker, Polling, Webhook, and Manual Trigger)
 async function triggerSalesBotReplyForConversation(
   conv: Conversation,
@@ -13415,6 +13470,9 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
         candidateReply = catalogBlockMatch[1].trim();
       }
 
+      // Safety Guard 1b: Strictly verify every todolapto.com.do URL and product in candidateReply exists in real Odoo stock
+      candidateReply = enforceRealInventoryOnAiReply(candidateReply, baseCustomerText, catalogBlockMatch?.[1]);
+
       // Safety Guard 2 (Anti-Catalog-Dump & Anti-Hallucination Guard): Block only hallucinated templates or unrequested dumps on non-product queries
       const hasHallucinatedTemplateCatalog =
         /\*\(\.\.\.contin[uú]a enumerando/i.test(candidateReply) ||
@@ -14112,10 +14170,11 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
     });
 
     const processedDraft = await processAndExecuteCrmTools(result.text, conv);
-    const cleanText =
+    let cleanText =
       directCatalogAnswer && processedDraft.cleanText.trim().length < 300 && directCatalogAnswer.length > 350
         ? directCatalogAnswer
         : processedDraft.cleanText;
+    cleanText = enforceRealInventoryOnAiReply(cleanText, baseText, directCatalogAnswer || undefined);
     const toolsExecuted = processedDraft.toolsExecuted;
 
     res.json({

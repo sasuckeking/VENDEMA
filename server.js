@@ -4720,9 +4720,9 @@ function classifyProductUseCases(name, price, category, odooCategName, specsText
   const isHeavyMultitaskOrDesign = /\bi5-(?:8|10|11|12)\d{2}|\bi7\b|\bryzen\s*[57]\b|\b16gb\b|\b32gb\b|\b256\s*gb\b|\b512\s*gb\b|\bzbook\b|\benvy\b|\b5420\b|\b5510\b|\b5511\b|\b5310\b|\be5570\b|\b850\s*g4\b|\bl490\b|\bt490\b/i.test(
     combined
   ) || price >= 16500;
-  const isGamingCapable = odooCategName.toLowerCase().includes("gaming") || /\bgaming\b|\bgamer\b|\bvictus\b|\balienware\b|\b10300h\b|\b6820hq\b|\bzbook\b|\benvy\s*x360\b|\bi7-10510u\b|\b16gb\b|\brgb\b/i.test(
+  const isGamingCapable = !isChromebookOrBasic && (odooCategName.toLowerCase().includes("gaming") || /\bgaming\b|\bgamer\b|\bvictus\b|\balienware\b|\b10300h\b|\b6820hq\b|\bzbook\b|\benvy\s*x360\b|\bi7-10510u\b|\b16\s*gb\s*(?:de\s*)?ram\b|\brgb\b/i.test(
     combined
-  ) || price >= 2e4;
+  ) || price >= 2e4);
   if (isChromebookOrBasic) {
     useCases.push("Estudios / Escolar / Tareas / Uso B\xE1sico Diario");
   }
@@ -12555,6 +12555,47 @@ async function processAndExecuteCrmTools(rawAiResponse, conv) {
   }
   return { cleanText, toolsExecuted };
 }
+function enforceRealInventoryOnAiReply(candidateReply, userText, fallbackCatalogBlock) {
+  if (!candidateReply) return candidateReply;
+  const realShopPaths = new Set(
+    products.filter((p) => p.virtual_available > 0 && p.website_url).map((p) => String(p.website_url).trim().toLowerCase())
+  );
+  const urlMatches = candidateReply.match(/https?:\/\/(?:www\.)?todolapto\.com\.do(\/shop\/[^\s)\]]+)/gi) || [];
+  let hasFakeUrl = false;
+  for (const fullUrl of urlMatches) {
+    const pathMatch = fullUrl.match(/(\/shop\/[^\s)\]]+)/i);
+    const shopPath = (pathMatch?.[1] || "").replace(/[.,;!?]+$/, "").toLowerCase();
+    if (shopPath && !realShopPaths.has(shopPath)) {
+      hasFakeUrl = true;
+      break;
+    }
+  }
+  const lowerReply = candidateReply.toLowerCase();
+  const fakeGamingNames = ["hp omen", "dell g5", "legion 5", "rog strix", "acer nitro", "hp-15-dw1085nr"];
+  const hasFakeModelName = fakeGamingNames.some(
+    (fake) => lowerReply.includes(fake) && !products.some((p) => p.virtual_available > 0 && p.name.toLowerCase().includes(fake))
+  );
+  if (!hasFakeUrl && !hasFakeModelName) {
+    return candidateReply;
+  }
+  console.warn(`\u{1F6E1}\uFE0F [Anti-Hallucination Guard]: Bloqueada respuesta con producto/URL inexistente en Odoo (fakeUrl=${hasFakeUrl}, fakeModel=${hasFakeModelName}).`);
+  if (fallbackCatalogBlock && fallbackCatalogBlock.trim()) {
+    return fallbackCatalogBlock.trim();
+  }
+  const inStockLaptops = products.filter((p) => p.virtual_available > 0 && p.list_price > 1 && p.category === "laptop").sort((a, b) => b.list_price - a.list_price);
+  const topPerf = inStockLaptops.slice(0, 5);
+  if (topPerf.length > 0) {
+    const listStr = topPerf.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
+    const isGamingAsk = /\b(gaming|gamer|juego|juegos)\b/i.test(userText || "");
+    const intro = isGamingAsk ? `Por el momento no tenemos laptops gamer con tarjeta dedicada RTX/GTX en stock f\xEDsico, pero s\xED tenemos nuestros equipos reales m\xE1s potentes disponibles en tienda y web:` : `Aqu\xED tienes las opciones reales disponibles en nuestro inventario actual de *Todo Lapto*:`;
+    return `${intro}
+
+${listStr}
+
+\xBFTe gustar\xEDa m\xE1s detalles o apartar alguna de estas opciones reales? \u{1F6D2}`;
+  }
+  return `Por el momento no tenemos ese modelo espec\xEDfico en stock. \xBFDeseas que te muestre las laptops que s\xED tenemos disponibles hoy? \u{1F60A}`;
+}
 async function triggerSalesBotReplyForConversation(conv, triggerSource, correlationId, ownerId) {
   if (isServerShuttingDown) {
     return { success: false, error: "Servidor en proceso de apagado controlado (graceful shutdown)" };
@@ -13115,6 +13156,7 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
       if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && candidateReply.length < 300 && catalogBlockMatch[1].length > 350) {
         candidateReply = catalogBlockMatch[1].trim();
       }
+      candidateReply = enforceRealInventoryOnAiReply(candidateReply, baseCustomerText, catalogBlockMatch?.[1]);
       const hasHallucinatedTemplateCatalog = /\*\(\.\.\.contin[uú]a enumerando/i.test(candidateReply) || /https:\/\/todolapto\.com\.do\/shop\/\.\.\./i.test(candidateReply) || /hp-15-dw1085nr/i.test(candidateReply);
       const isProductIntent = isGenericCategoryInquiry || isUseCaseRecommendationQuery || isGeneralOfferQuery || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
         normalizedForIntent
@@ -13711,7 +13753,8 @@ Responde siguiendo las reglas del Agente Oficial de Ventas de Todo Lapto de form
       allowFallback: false
     });
     const processedDraft = await processAndExecuteCrmTools(result.text, conv);
-    const cleanText = directCatalogAnswer && processedDraft.cleanText.trim().length < 300 && directCatalogAnswer.length > 350 ? directCatalogAnswer : processedDraft.cleanText;
+    let cleanText = directCatalogAnswer && processedDraft.cleanText.trim().length < 300 && directCatalogAnswer.length > 350 ? directCatalogAnswer : processedDraft.cleanText;
+    cleanText = enforceRealInventoryOnAiReply(cleanText, baseText, directCatalogAnswer || void 0);
     const toolsExecuted = processedDraft.toolsExecuted;
     res.json({
       success: true,
