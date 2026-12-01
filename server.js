@@ -8444,10 +8444,16 @@ function detectRequestedSpecs(text) {
     specs.push({ label: "Intel Celeron", matcher: (p) => /\bceleron\b/i.test(haystack(p)) });
   }
   if (/\b16\s*gb\b/i.test(norm)) {
-    specs.push({ label: "16GB RAM", matcher: (p) => /\b16\s*gb\b/i.test(haystack(p)) });
+    specs.push({
+      label: "16GB RAM",
+      matcher: (p) => /\b16\s*gb(?:\s*(?:de\s*)?ram)?\b(?!\s*(?:ssd|emmc|hdd|disco|almacenamiento))/i.test(haystack(p)) && !/chromebook|chrobook/i.test(p.name)
+    });
   }
   if (/\b32\s*gb\b/i.test(norm)) {
-    specs.push({ label: "32GB RAM", matcher: (p) => /\b32\s*gb\b/i.test(haystack(p)) });
+    specs.push({
+      label: "32GB RAM",
+      matcher: (p) => /\b32\s*gb(?:\s*(?:de\s*)?ram)?\b(?!\s*(?:ssd|emmc|hdd|disco|almacenamiento))/i.test(haystack(p)) && !/chromebook|chrobook/i.test(p.name)
+    });
   }
   if (/\b512\s*gb\b/i.test(norm)) {
     specs.push({ label: "512GB SSD", matcher: (p) => /\b512\s*gb\b/i.test(haystack(p)) });
@@ -11936,11 +11942,14 @@ Ya le pas\xE9 tu consulta a uno de nuestros *asesores de ventas* \u{1F468}\u200D
 \u{1F517} https://todolapto.com.do${p.website_url}` : "";
     const rdNow = getDominicanTimeContext(getEffectiveCurrentDate(), appConfig.holidayOverrides || []);
     const storeLine = rdNow.isOpen ? `\u{1F4CD} La tenemos disponible ahora mismo en nuestra tienda f\xEDsica de la *Av. Charles de Gaulle No. 133* (abiertos hasta las 6:00 PM) o con env\xEDo a domicilio con pago contra entrega en Santo Domingo \u{1F69A}.` : `\u{1F4CD} La tenemos disponible en nuestra tienda f\xEDsica de la *Av. Charles de Gaulle No. 133* (abrimos ${rdNow.nextOpeningStr}) y contamos con env\xEDo a domicilio con pago contra entrega en Santo Domingo \u{1F69A}.`;
+    const upgradeNote = /\b(agotad[oa]|16\s*gb|32\s*gb|ampliar|ampliaci[oó]n|subir\s*(?:a|la)\s*ram|m[aá]s\s*ram|m[aá]s\s*disco)\b/i.test(cleanUserText) ? `
+
+\u{1F4A1} *Personalizaci\xF3n disponible:* Aunque en la web veas esa variante como *Agotado*, **s\xED tenemos el equipo base disponible** y nuestro equipo t\xE9cnico te instala la ampliaci\xF3n de memoria RAM (a 16 GB o 32 GB) o disco SSD que necesites pagando \xFAnicamente la diferencia indicada en la p\xE1gina.` : "";
     const reply = `\xA1Claro que s\xED${namePart}! \u{1F60A} Aqu\xED tienes los detalles de la *${p.name}*:
 
 \u{1F4BB} *${p.name}*
 \u{1F4B0} *Precio:* *RD$${p.list_price.toLocaleString()}* | \u{1F4E6} *Stock:* ${p.virtual_available} unidad(es) disponible(s)
-\u{1F3F7}\uFE0F *Condici\xF3n:* ${condBadge}${specsLine}${useLine}${urlLine}
+\u{1F3F7}\uFE0F *Condici\xF3n:* ${condBadge}${specsLine}${useLine}${urlLine}${upgradeNote}
 
 ${storeLine}
 
