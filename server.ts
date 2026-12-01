@@ -2941,14 +2941,14 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
   isOdooSyncRunning = true;
 
   try {
-    // 1. Fetch vendible internal locations in Odoo (internal locations excluding reception)
+    // 1. Fetch ALL internal stock locations in Odoo so every available web-published item (including RCP/Recepcion, Almacen, Vitrina) is counted
     const locations = await callOdoo('object', 'execute_kw', [
       appConfig.odoo.db,
       appConfig.odoo.uid,
       appConfig.odoo.apiKey,
       'stock.location',
       'search_read',
-      [[['usage', '=', 'internal'], ['complete_name', 'not ilike', 'Recepcion']]],
+      [[['usage', '=', 'internal']]],
       { fields: ['id', 'complete_name'] },
     ]);
 
@@ -3167,42 +3167,7 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
         .filter((p: ProductItem) => p.virtual_available > 0 && p.list_price > 1);
 
       products = mapped;
-
-      // Also sync published web catalog (todolapto.com.do) without location restriction so spec queries find all web-listed models
-      try {
-        const webRecords = await callOdoo('object', 'execute_kw', [
-          appConfig.odoo.db,
-          appConfig.odoo.uid,
-          appConfig.odoo.apiKey,
-          'product.template',
-          'search_read',
-          [[['website_published', '=', true], ['sale_ok', '=', true], ['active', '=', true], ['list_price', '>=', 1500]]],
-          {
-            fields: [
-              'name',
-              'list_price',
-              'virtual_available',
-              'qty_available',
-              'website_url',
-              'description_sale',
-              'description_ecommerce',
-              'product_variant_id',
-              'website_published',
-              'categ_id',
-              'brand_id',
-            ],
-            limit: 1000,
-            order: 'list_price asc',
-          },
-        ]);
-        if (Array.isArray(webRecords) && webRecords.length > 0) {
-          webPublishedProducts = webRecords
-            .map(mapOdooRecordToProductItem)
-            .filter((p: ProductItem) => p.list_price > 1);
-        }
-      } catch (webErr: any) {
-        console.warn('[Odoo Web Published Sync Info]:', webErr?.message || webErr);
-      }
+      webPublishedProducts = [];
       const laptopCount = products.filter(p => p.category === 'laptop').length;
       const printerCount = products.filter(p => p.category === 'impresora').length;
 
@@ -8061,21 +8026,6 @@ Informa cordialmente al cliente que en este momento no tenemos unidades disponib
       for (const sf of specFilters) {
         filtered = filtered.filter(sf.matcher);
         activeFilterLabels.push(sf.label);
-      }
-      // Also include matching web-published models (todolapto.com.do) that may reside in another location or be published on the website
-      if (webPublishedProducts.length > 0) {
-        const existingIds = new Set(filtered.map(p => p.id));
-        let webAdded = 0;
-        for (const wp of webPublishedProducts) {
-          if (existingIds.has(wp.id)) continue;
-          if (wp.category !== 'laptop') continue;
-          if (specFilters.every(sf => sf.matcher(wp))) {
-            filtered.push(wp);
-            existingIds.add(wp.id);
-            webAdded++;
-            if (filtered.length >= 25 && webAdded >= 12) break;
-          }
-        }
       }
     }
     if (brandFilter) {
@@ -13396,15 +13346,10 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       modelUsed = 'quoted-context-engine';
     } else if (storeAnswer) {
       aiReply = storeAnswer;
-    } else if (catalogBlockMatch && isGenericCategoryInquiry) {
-      // Deterministic delivery of the 100% complete stock catalog ONLY when explicitly asking for the full catalog
-      aiReply = catalogBlockMatch[1].trim();
-      providerUsed = 'openai';
-      modelUsed = 'full-catalog-engine';
     } else if (isSimpleMsg) {
       aiReply = buildInstantConversationalReply(conv, baseCustomerText);
     } else {
-      // Strict OpenAI execution for technical sales questions, consultative selling, repair/pickup checks, videos, and tailored recommendations
+      // Strict OpenAI execution for all sales, catalog, spec, consultative selling, repair/pickup checks, and tailored recommendations
       const aiResult = await generateTextWithConfiguredAI({
         prompt: promptToSend,
         systemInstruction,
@@ -13415,8 +13360,8 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       const processed = await processAndExecuteCrmTools(aiResult.text || '', conv);
       let candidateReply = processed.cleanText.trim();
 
-      // Safety Guard 1: If OpenAI was expected to output the complete catalog but truncated to <= 3 items, fallback to the guaranteed full catalog
-      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && candidateReply.length < 500 && catalogBlockMatch[1].length > 800) {
+      // Safety Guard 1: If OpenAI truncated a catalog/spec list (e.g., stopped after a colon "< 300 chars"), complete with the verified real-stock catalog block
+      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && candidateReply.length < 300 && catalogBlockMatch[1].length > 350) {
         candidateReply = catalogBlockMatch[1].trim();
       }
 
@@ -13429,7 +13374,8 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
         isGenericCategoryInquiry ||
         isUseCaseRecommendationQuery ||
         isGeneralOfferQuery ||
-        /\b(laptop|laptops|lapto|computadora|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
+        detectRequestedSpecs(baseCustomerText).length > 0 ||
+        /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
           normalizedForIntent
         );
       if (
@@ -14085,16 +14031,6 @@ Mensaje actual del cliente sobre la cita: "${baseText}"
     }
 
     const directCatalogAnswer = resolveDirectCatalogReply(baseText, conv, hasQuote);
-    if (directCatalogAnswer) {
-      return res.json({
-        success: true,
-        reply: directCatalogAnswer,
-        toolsExecuted: [],
-        providerUsed: 'openai',
-        modelUsed: 'full-catalog-engine',
-      });
-    }
-
     if (isSimpleConversationalMessage(baseText, hasQuote)) {
       return res.json({
         success: true,
@@ -14125,7 +14061,12 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       allowFallback: false,
     });
 
-    const { cleanText, toolsExecuted } = await processAndExecuteCrmTools(result.text, conv);
+    const processedDraft = await processAndExecuteCrmTools(result.text, conv);
+    const cleanText =
+      directCatalogAnswer && processedDraft.cleanText.trim().length < 300 && directCatalogAnswer.length > 350
+        ? directCatalogAnswer
+        : processedDraft.cleanText;
+    const toolsExecuted = processedDraft.toolsExecuted;
 
     res.json({
       success: true,

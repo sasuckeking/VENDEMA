@@ -4973,7 +4973,7 @@ async function syncOdooInventory() {
       appConfig.odoo.apiKey,
       "stock.location",
       "search_read",
-      [[["usage", "=", "internal"], ["complete_name", "not ilike", "Recepcion"]]],
+      [[["usage", "=", "internal"]]],
       { fields: ["id", "complete_name"] }
     ]);
     const vendibleLocIds = Array.isArray(locations) ? locations.map((l) => l.id).filter(Boolean) : [];
@@ -5135,38 +5135,7 @@ async function syncOdooInventory() {
     if (Array.isArray(odooProductRecords) && odooProductRecords.length > 0) {
       const mapped = odooProductRecords.map(mapOdooRecordToProductItem).filter((p) => p.virtual_available > 0 && p.list_price > 1);
       products = mapped;
-      try {
-        const webRecords = await callOdoo("object", "execute_kw", [
-          appConfig.odoo.db,
-          appConfig.odoo.uid,
-          appConfig.odoo.apiKey,
-          "product.template",
-          "search_read",
-          [[["website_published", "=", true], ["sale_ok", "=", true], ["active", "=", true], ["list_price", ">=", 1500]]],
-          {
-            fields: [
-              "name",
-              "list_price",
-              "virtual_available",
-              "qty_available",
-              "website_url",
-              "description_sale",
-              "description_ecommerce",
-              "product_variant_id",
-              "website_published",
-              "categ_id",
-              "brand_id"
-            ],
-            limit: 1e3,
-            order: "list_price asc"
-          }
-        ]);
-        if (Array.isArray(webRecords) && webRecords.length > 0) {
-          webPublishedProducts = webRecords.map(mapOdooRecordToProductItem).filter((p) => p.list_price > 1);
-        }
-      } catch (webErr) {
-        console.warn("[Odoo Web Published Sync Info]:", webErr?.message || webErr);
-      }
+      webPublishedProducts = [];
       const laptopCount = products.filter((p) => p.category === "laptop").length;
       const printerCount = products.filter((p) => p.category === "impresora").length;
       appConfig.odoo.lastSync = (/* @__PURE__ */ new Date()).toISOString();
@@ -8591,20 +8560,6 @@ Informa cordialmente al cliente que en este momento no tenemos unidades disponib
       for (const sf of specFilters) {
         filtered = filtered.filter(sf.matcher);
         activeFilterLabels.push(sf.label);
-      }
-      if (webPublishedProducts.length > 0) {
-        const existingIds = new Set(filtered.map((p) => p.id));
-        let webAdded = 0;
-        for (const wp of webPublishedProducts) {
-          if (existingIds.has(wp.id)) continue;
-          if (wp.category !== "laptop") continue;
-          if (specFilters.every((sf) => sf.matcher(wp))) {
-            filtered.push(wp);
-            existingIds.add(wp.id);
-            webAdded++;
-            if (filtered.length >= 25 && webAdded >= 12) break;
-          }
-        }
       }
     }
     if (brandFilter) {
@@ -13098,10 +13053,6 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
       modelUsed = "quoted-context-engine";
     } else if (storeAnswer) {
       aiReply = storeAnswer;
-    } else if (catalogBlockMatch && isGenericCategoryInquiry) {
-      aiReply = catalogBlockMatch[1].trim();
-      providerUsed = "openai";
-      modelUsed = "full-catalog-engine";
     } else if (isSimpleMsg) {
       aiReply = buildInstantConversationalReply(conv, baseCustomerText);
     } else {
@@ -13113,11 +13064,11 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
       });
       const processed = await processAndExecuteCrmTools(aiResult.text || "", conv);
       let candidateReply = processed.cleanText.trim();
-      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && candidateReply.length < 500 && catalogBlockMatch[1].length > 800) {
+      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && candidateReply.length < 300 && catalogBlockMatch[1].length > 350) {
         candidateReply = catalogBlockMatch[1].trim();
       }
       const hasHallucinatedTemplateCatalog = /\*\(\.\.\.contin[uú]a enumerando/i.test(candidateReply) || /https:\/\/todolapto\.com\.do\/shop\/\.\.\./i.test(candidateReply) || /hp-15-dw1085nr/i.test(candidateReply);
-      const isProductIntent = isGenericCategoryInquiry || isUseCaseRecommendationQuery || isGeneralOfferQuery || /\b(laptop|laptops|lapto|computadora|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
+      const isProductIntent = isGenericCategoryInquiry || isUseCaseRecommendationQuery || isGeneralOfferQuery || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
         normalizedForIntent
       );
       if (hasHallucinatedTemplateCatalog || !isProductIntent && (/Cat[aá]logo completo de laptops/i.test(candidateReply) || (candidateReply.match(/\*\d{1,2}\.\*\s*\*/g) || []).length >= 10)) {
@@ -13683,15 +13634,6 @@ ${baseText}` : baseText;
       });
     }
     const directCatalogAnswer = resolveDirectCatalogReply(baseText, conv, hasQuote);
-    if (directCatalogAnswer) {
-      return res.json({
-        success: true,
-        reply: directCatalogAnswer,
-        toolsExecuted: [],
-        providerUsed: "openai",
-        modelUsed: "full-catalog-engine"
-      });
-    }
     if (isSimpleConversationalMessage(baseText, hasQuote)) {
       return res.json({
         success: true,
@@ -13720,7 +13662,9 @@ Responde siguiendo las reglas del Agente Oficial de Ventas de Todo Lapto de form
       chatMessages: historyTurns,
       allowFallback: false
     });
-    const { cleanText, toolsExecuted } = await processAndExecuteCrmTools(result.text, conv);
+    const processedDraft = await processAndExecuteCrmTools(result.text, conv);
+    const cleanText = directCatalogAnswer && processedDraft.cleanText.trim().length < 300 && directCatalogAnswer.length > 350 ? directCatalogAnswer : processedDraft.cleanText;
+    const toolsExecuted = processedDraft.toolsExecuted;
     res.json({
       success: true,
       reply: cleanText,
