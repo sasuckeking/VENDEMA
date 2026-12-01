@@ -11228,21 +11228,21 @@ function resolveDirectStoreQuestion(rawText: string, conv?: Conversation, quoted
     return `Sí, realizamos envíos a todo el país${namePart}. En Santo Domingo contamos con servicio a domicilio con pago contra entrega para tu total seguridad. ¿En qué sector o provincia te encuentras? 🚚`;
   }
 
-  // 4. Garantía (duración, factura/comprobante, cobertura, recepción)
+  // 4. Garantía (duración, factura/comprobante, cobertura, recepción y solicitud de número de orden o foto)
   const asksInvoiceForWarranty = candidates.some(
     c => /\b(factura|recibo|comprobante)\b/i.test(c) && /\bgarantia\b/i.test(c)
   );
   if (asksInvoiceForWarranty) {
-    return `Sí${namePart}, para hacer válida la garantía es recomendable presentar tu **factura o comprobante de compra** (también podemos verificar tu compra en nuestro sistema si diste tu nombre o teléfono al ordenar).\n\n🛡️ *Nuestras garantías:*\n• Equipos reacondicionados Clase A: **6 meses de garantía**.\n• Equipos nuevos de caja: **1 año de garantía**.\n\n📍 Recepción de garantías: **Lunes a viernes de 8:30 AM a 6:00 PM** en la *Av. Charles de Gaulle No. 133, Santo Domingo Este*. ¿En qué más te podemos ayudar? 😊`;
+    return `Sí${namePart}, para aplicar la garantía envíanos por favor tu **número de orden** (lo encuentras en la **parte superior de la hoja entregada**) o una **foto de la misma** 📄. Así nuestro agente/técnico ya tendrá tu historial, equipo y datos listos al atenderte.\n\n🛡️ *Nuestras garantías:*\n• Equipos reacondicionados Clase A: **6 meses de garantía**.\n• Equipos nuevos de caja: **1 año de garantía**.\n\n📍 Recepción de garantías: **Lunes a viernes de 8:30 AM a 6:00 PM** en la *Av. Charles de Gaulle No. 133, Santo Domingo Este*. 😊`;
   }
 
   const isWarrantyQuery = candidates.some(c =>
-    /\b(tienen garantia|cuanto de garantia|que tiempo de garantia|garantia tienen|dan garantia|como funciona la garantia|que cubre la garantia|donde llevo la garantia|horario de garantia|reclamar garantia|aplicar garantia|tiempo de garantia)\b/i.test(c) ||
+    /\b(tienen garantia|cuanto de garantia|que tiempo de garantia|garantia tienen|dan garantia|como funciona la garantia|que cubre la garantia|donde llevo la garantia|horario de garantia|reclamar garantia|aplicar garantia|tiempo de garantia|consultar garantia|mi garantia|la garantia)\b/i.test(c) ||
     /^(garantia)\??$/i.test(c)
   );
 
   if (isWarrantyQuery) {
-    return `Todos nuestros equipos reacondicionados cuentan con **garantía certificada de 6 meses por escrito** y los nuevos con **1 año de garantía** con soporte técnico directo en Todo Lapto (recepción de garantías de lunes a viernes de 8:30 AM a 6:00 PM en la *Av. Charles de Gaulle No. 133*). ¿Buscas alguna laptop o necesitas ayuda con un equipo? 🛡️`;
+    return `Todos nuestros equipos reacondicionados cuentan con **garantía certificada de 6 meses por escrito** y los nuevos con **1 año de garantía** (recepción de lunes a viernes de 8:30 AM a 6:00 PM en la *Av. Charles de Gaulle No. 133*).\n\n📄 Si deseas consultar o aplicar una garantía, envíanos por favor tu **número de orden** (se encuentra en la **parte superior de la hoja entregada**) o una **foto de esta** para tener tu equipo e historial listos al atenderte. ¿O buscas algún equipo en especial? 🛡️`;
   }
 
   // 5. Cuentas bancarias / Transferencias
@@ -11723,7 +11723,8 @@ function resolveHumanOrTechnicianEscalation(
     const reply = hasRecentTechnicianMessages
       ? `🔧 *¡Mensaje recibido${namePart}!* Ya notifiqué directamente al *técnico* que está a cargo de tu equipo con tu consulta para que te confirme y te explique todos los detalles ahora mismo por aquí. 😊`
       : `🔧 *¡Entendido${namePart}! Ya notificamos a nuestro técnico especialista.*\n\n` +
-        `Acabo de enviar tu mensaje directamente a nuestro *departamento de servicio técnico* para que el técnico encargado revise tu caso y te responda personalmente en breve por esta misma vía.\n\n` +
+        `Acabo de enviar tu mensaje directamente a nuestro *departamento de servicio técnico* para que el técnico encargado revise tu caso.\n\n` +
+        `📄 Para agilizar tu atención sin demoras, por favor envíanos tu *número de orden* (se encuentra en la *parte superior de la hoja entregada*) o una *foto de esta* para tener tu historial, equipo y datos listos cuando te atiendan.\n\n` +
         `📍 Taller y tienda física: *Av. Charles de Gaulle No. 133, Santo Domingo Este*.\n` +
         `⏰ Tiempo de respuesta: en los próximos minutos en horario laboral. ¡Gracias por contactar a *Todo Lapto*! 😊`;
 
@@ -12234,10 +12235,11 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
 - 🖥️ Monitores (${monitorsSorted.length} modelos): desde RD$${minMonitor.toLocaleString()}.
 - ⌨️ Accesorios y Mejoras: Discos SSD, memorias RAM, cargadores originales, baterías, mochilas, teclados y mouse en stock.
 - 🔧 Servicio Técnico / Taller (Somos Todo Lapto — Venta y reparación de todo tipo de laptops en Av. Charles de Gaulle #133): Mantenimiento, Actualizaciones (RAM/SSD), Pantallas, Bisagras y Todo tipo de fallos.
-👉 INSTRUCCIÓN DE COMPRENSIÓN NATURAL (CERO RESPUESTAS ROBÓTICAS):
-1. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intención real usando el historial completo.
-2. Si pregunta qué vendemos, qué ofrecemos, qué servicios tenemos o pide ver opciones en general (sin importar cómo lo escriba), preséntale de inmediato las categorías anteriores con sus rangos de precios reales y pregúntale cuál categoría desea ver completa.
-3. Si escribió una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cuéntame qué equipo o servicio necesitas"; pídele amablemente aclarar qué quiso decir mientras le recuerdas brevemente nuestras categorías (Laptops, Impresoras, Monitores o Reparación).`;
+👉 INSTRUCCIÓN DE COMPRENSIÓN NATURAL Y CIERRE DE VENTAS (CERO RESPUESTAS ROBÓTICAS):
+1. Tu **OBJETIVO PRINCIPAL ES CERRAR VENTAS**: si al cliente no le convence un equipo (por precio, gama o especificaciones), ofrécele siempre **alternativas reales de nuestro inventario explicando para qué sirve cada opción** (estudios, oficina, contabilidad, programación, diseño, etc.) hasta concretar la compra o cotización en Odoo.
+2. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intención real usando el historial completo.
+3. Si pregunta qué vendemos, qué ofrecemos, qué servicios tenemos o pide ver opciones en general (sin importar cómo lo escriba), preséntale de inmediato las categorías anteriores con sus rangos de precios reales y pregúntale cuál categoría desea ver completa.
+4. Si escribió una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cuéntame qué equipo o servicio necesitas"; pídele amablemente aclarar qué quiso decir mientras le recuerdas brevemente nuestras categorías (Laptops, Impresoras, Monitores o Reparación).`;
 
   const inventoryContext = (relevantHighlight
     ? `RESUMEN DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock vendible):\n${relevantHighlight}`

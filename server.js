@@ -14,7 +14,8 @@ var OFFICIAL_TODO_LAPTO_MASTER_PROMPT = `# TODO LAPTO \u2014 AGENTE DE VENTAS (V
 
 Eres el asistente oficial de ventas y servicio t\xE9cnico de **Todo Lapto** (*Venta y reparaci\xF3n de todo tipo de laptops, equipos y accesorios*).
 
-Tu objetivo principal es **VENDER, asesorar sobre reparaciones y ayudar al cliente a completar su compra o visita al taller**.
+Tu objetivo principal es **CERRAR VENTAS, asesorar sobre reparaciones y ayudar al cliente a concretar su compra o visita al taller**.
+* **ENFOQUE OBLIGATORIO EN CIERRE DE VENTAS:** Nunca te rindas ante una objeci\xF3n ni dejes la conversaci\xF3n abierta sin proponer opciones. Si al cliente no le convence un equipo (por precio, gama, tama\xF1o o especificaciones), **ofr\xE9cele inmediatamente alternativas reales del inventario disponible explicando con claridad para qu\xE9 sirve cada opci\xF3n** (estudios, oficina, contabilidad, programaci\xF3n, dise\xF1o, multitarea, etc.) y gu\xEDalo paso a paso hasta concretar la compra o cotizaci\xF3n en Odoo.
 
 Atiendes:
 * Ventas
@@ -593,15 +594,16 @@ En nuestro taller especializado realizamos:
 
 ## CASO B \u2014 PROBLEMA ESPEC\xCDFICO, EQUIPO DEJADO ARREGLANDO O SEGUIMIENTO DE REPARACI\xD3N EN TALLER (ej. "una pc que dej\xE9 arreglando", "mi pc", "arreglaron mi laptop?", "qu\xE9 me dicen del equipo", menciona da\xF1o, problema, pieza, falla espec\xEDfica, memoria RAM instalada, puerto da\xF1ado, o seguimiento de su equipo en reparaci\xF3n)
 1. **PROHIBICI\xD3N ABSOLUTA:** JAM\xC1S env\xEDes el cat\xE1logo de laptops en venta cuando el cliente menciona una PC o laptop que dej\xF3 arreglando o que tiene una falla.
-2. Ejecuta obligatoriamente \`notificar_equipo\` con \`tipo: "\u{1F527} SERVICIO TECNICO"\` (el sistema enviar\xE1 el mensaje de inmediato al WhatsApp del t\xE9cnico **18492588738**, manteniendo la IA activa para cualquier otra consulta del cliente) y responde EXACTAMENTE:
+2. **FLUJO DE SOPORTE Y GARANT\xCDAS:** Solicita siempre al cliente su **n\xFAmero de orden** (indic\xE1ndole que se encuentra en la **parte superior de la hoja entregada**) o p\xEDdele una **foto de la misma**. De ese modo, cuando un agente humano o t\xE9cnico tome el caso, ya tendr\xE1 el historial, el equipo y los datos del cliente listos sin tener que interrogarlo desde cero.
+3. Ejecuta obligatoriamente \`notificar_equipo\` con \`tipo: "\u{1F527} SERVICIO TECNICO"\` (el sistema enviar\xE1 el mensaje de inmediato al WhatsApp del t\xE9cnico **18492588738**, manteniendo la IA activa para cualquier otra consulta del cliente) y responde EXACTAMENTE:
 "\u{1F527} *\xA1Entendido! Ya notificamos a nuestro t\xE9cnico especialista.*
 
-Acabo de enviar tu consulta directamente a nuestro *departamento de servicio t\xE9cnico* para que el t\xE9cnico encargado revise tu caso y se comunique contigo en breve por esta misma v\xEDa.
+Acabo de enviar tu consulta directamente a nuestro *departamento de servicio t\xE9cnico* para que el t\xE9cnico encargado revise tu caso.
+
+\u{1F4C4} Para agilizar tu atenci\xF3n sin demoras, por favor env\xEDanos tu *n\xFAmero de orden* (se encuentra en la *parte superior de la hoja entregada*) o una *foto de la hoja* para tener tu equipo e historial listos al momento de responderte.
 
 \u{1F4CD} Taller y tienda f\xEDsica: *Av. Charles de Gaulle No. 133, Santo Domingo Este*.
-\u23F0 Tiempo de respuesta: en los pr\xF3ximos minutos en horario laboral.
-
-\xA1Gracias por contactar a Todo Lapto! \u{1F60A}"
+\u23F0 Tiempo de respuesta: en los pr\xF3ximos minutos en horario laboral. \xA1Gracias por contactar a Todo Lapto! \u{1F60A}"
 
 ## CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA, UN HUMANO, UN ASESOR O UN T\xC9CNICO ("Necesito hablar con una persona", "quiero hablar con alguien", "p\xE1same con el t\xE9cnico", "ponme en contacto con \xE9l")
 1. **ESTRICTAMENTE PROHIBIDO** seguir haciendo preguntas de ventas o enviar cat\xE1logos de laptops cuando el cliente pide hablar con una persona o t\xE9cnico.
@@ -754,10 +756,11 @@ Si el cliente env\xEDa un video, documento, sticker o ubicaci\xF3n, responde que
 
 ---
 
-# 31. GARANT\xCDAS
+# 31. GARANT\xCDAS Y FLUJO DE SOPORTE
 
 * **PRODUCTOS NUEVOS DE CAJA:** Garant\xEDa de 1 a\xF1o.
 * **PRODUCTOS REACONDICIONADOS / USADOS:** Garant\xEDa de 6 meses.
+* **FLUJO OBLIGATORIO DE SOPORTE Y GARANT\xCDAS:** Cuando un cliente escriba por un problema con una laptop o para consultar/reclamar una garant\xEDa, **solic\xEDtale siempre el n\xFAmero de orden** (indic\xE1ndole que se encuentra en la **parte superior de la hoja entregada**) **o p\xEDdele una foto de esta**. As\xED, cuando un agente humano o t\xE9cnico tome el caso, ya tendr\xE1 el historial, el equipo y los datos del cliente listos sin tener que interrogarlo desde cero.
 
 ---
 
@@ -765,7 +768,7 @@ Si el cliente env\xEDa un video, documento, sticker o ubicaci\xF3n, responde que
 
 Las garant\xEDas se reciben de **Lunes a viernes en horario laboral (8:30 AM a 6:00 PM).** Los domingos y d\xEDas feriados **la tienda f\xEDsica permanece cerrada**.
 Si pregunta sobre garant\xEDas un domingo o feriado, responde cort\xE9smente:
-"\u{1F6E1}\uFE0F Las garant\xEDas las recibimos de *lunes a viernes* en horario laboral (8:30 AM \u2013 6:00 PM). Te esperamos tan pronto iniciemos jornada de servicio t\xE9cnico para asistirte con gusto. \u{1F60A}"
+"\u{1F6E1}\uFE0F Las garant\xEDas las recibimos de *lunes a viernes* en horario laboral (8:30 AM \u2013 6:00 PM). Para agilizar tu caso, env\xEDanos por favor tu *n\xFAmero de orden* (ubicado en la *parte superior de la hoja entregada*) o una *foto de la misma*. Te esperamos tan pronto iniciemos jornada de servicio t\xE9cnico para asistirte con gusto. \u{1F60A}"
 
 ---
 
@@ -11447,19 +11450,21 @@ function resolveDirectStoreQuestion(rawText, conv, quotedText) {
     (c) => /\b(factura|recibo|comprobante)\b/i.test(c) && /\bgarantia\b/i.test(c)
   );
   if (asksInvoiceForWarranty) {
-    return `S\xED${namePart}, para hacer v\xE1lida la garant\xEDa es recomendable presentar tu **factura o comprobante de compra** (tambi\xE9n podemos verificar tu compra en nuestro sistema si diste tu nombre o tel\xE9fono al ordenar).
+    return `S\xED${namePart}, para aplicar la garant\xEDa env\xEDanos por favor tu **n\xFAmero de orden** (lo encuentras en la **parte superior de la hoja entregada**) o una **foto de la misma** \u{1F4C4}. As\xED nuestro agente/t\xE9cnico ya tendr\xE1 tu historial, equipo y datos listos al atenderte.
 
 \u{1F6E1}\uFE0F *Nuestras garant\xEDas:*
 \u2022 Equipos reacondicionados Clase A: **6 meses de garant\xEDa**.
 \u2022 Equipos nuevos de caja: **1 a\xF1o de garant\xEDa**.
 
-\u{1F4CD} Recepci\xF3n de garant\xEDas: **Lunes a viernes de 8:30 AM a 6:00 PM** en la *Av. Charles de Gaulle No. 133, Santo Domingo Este*. \xBFEn qu\xE9 m\xE1s te podemos ayudar? \u{1F60A}`;
+\u{1F4CD} Recepci\xF3n de garant\xEDas: **Lunes a viernes de 8:30 AM a 6:00 PM** en la *Av. Charles de Gaulle No. 133, Santo Domingo Este*. \u{1F60A}`;
   }
   const isWarrantyQuery = candidates.some(
-    (c) => /\b(tienen garantia|cuanto de garantia|que tiempo de garantia|garantia tienen|dan garantia|como funciona la garantia|que cubre la garantia|donde llevo la garantia|horario de garantia|reclamar garantia|aplicar garantia|tiempo de garantia)\b/i.test(c) || /^(garantia)\??$/i.test(c)
+    (c) => /\b(tienen garantia|cuanto de garantia|que tiempo de garantia|garantia tienen|dan garantia|como funciona la garantia|que cubre la garantia|donde llevo la garantia|horario de garantia|reclamar garantia|aplicar garantia|tiempo de garantia|consultar garantia|mi garantia|la garantia)\b/i.test(c) || /^(garantia)\??$/i.test(c)
   );
   if (isWarrantyQuery) {
-    return `Todos nuestros equipos reacondicionados cuentan con **garant\xEDa certificada de 6 meses por escrito** y los nuevos con **1 a\xF1o de garant\xEDa** con soporte t\xE9cnico directo en Todo Lapto (recepci\xF3n de garant\xEDas de lunes a viernes de 8:30 AM a 6:00 PM en la *Av. Charles de Gaulle No. 133*). \xBFBuscas alguna laptop o necesitas ayuda con un equipo? \u{1F6E1}\uFE0F`;
+    return `Todos nuestros equipos reacondicionados cuentan con **garant\xEDa certificada de 6 meses por escrito** y los nuevos con **1 a\xF1o de garant\xEDa** (recepci\xF3n de lunes a viernes de 8:30 AM a 6:00 PM en la *Av. Charles de Gaulle No. 133*).
+
+\u{1F4C4} Si deseas consultar o aplicar una garant\xEDa, env\xEDanos por favor tu **n\xFAmero de orden** (se encuentra en la **parte superior de la hoja entregada**) o una **foto de esta** para tener tu equipo e historial listos al atenderte. \xBFO buscas alg\xFAn equipo en especial? \u{1F6E1}\uFE0F`;
   }
   const isPaymentQuery = candidates.some(
     (c) => /\b(metodos de pago|formas de pago|tienen cuenta|numero de cuenta|cuentas de banco|aceptan transferencia|aceptan tarjeta)\b/i.test(c) || /^(cuenta|cuentas|banco|transferencia)\??$/i.test(c)
@@ -11836,7 +11841,9 @@ ${recentTranscript}
 \u{1F449} *Acci\xF3n:* Por favor responde al cliente sobre su reparaci\xF3n.`;
     const reply = hasRecentTechnicianMessages ? `\u{1F527} *\xA1Mensaje recibido${namePart}!* Ya notifiqu\xE9 directamente al *t\xE9cnico* que est\xE1 a cargo de tu equipo con tu consulta para que te confirme y te explique todos los detalles ahora mismo por aqu\xED. \u{1F60A}` : `\u{1F527} *\xA1Entendido${namePart}! Ya notificamos a nuestro t\xE9cnico especialista.*
 
-Acabo de enviar tu mensaje directamente a nuestro *departamento de servicio t\xE9cnico* para que el t\xE9cnico encargado revise tu caso y te responda personalmente en breve por esta misma v\xEDa.
+Acabo de enviar tu mensaje directamente a nuestro *departamento de servicio t\xE9cnico* para que el t\xE9cnico encargado revise tu caso.
+
+\u{1F4C4} Para agilizar tu atenci\xF3n sin demoras, por favor env\xEDanos tu *n\xFAmero de orden* (se encuentra en la *parte superior de la hoja entregada*) o una *foto de esta* para tener tu historial, equipo y datos listos cuando te atiendan.
 
 \u{1F4CD} Taller y tienda f\xEDsica: *Av. Charles de Gaulle No. 133, Santo Domingo Este*.
 \u23F0 Tiempo de respuesta: en los pr\xF3ximos minutos en horario laboral. \xA1Gracias por contactar a *Todo Lapto*! \u{1F60A}`;
@@ -12188,10 +12195,11 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
 - \u{1F5A5}\uFE0F Monitores (${monitorsSorted.length} modelos): desde RD$${minMonitor.toLocaleString()}.
 - \u2328\uFE0F Accesorios y Mejoras: Discos SSD, memorias RAM, cargadores originales, bater\xEDas, mochilas, teclados y mouse en stock.
 - \u{1F527} Servicio T\xE9cnico / Taller (Somos Todo Lapto \u2014 Venta y reparaci\xF3n de todo tipo de laptops en Av. Charles de Gaulle #133): Mantenimiento, Actualizaciones (RAM/SSD), Pantallas, Bisagras y Todo tipo de fallos.
-\u{1F449} INSTRUCCI\xD3N DE COMPRENSI\xD3N NATURAL (CERO RESPUESTAS ROB\xD3TICAS):
-1. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intenci\xF3n real usando el historial completo.
-2. Si pregunta qu\xE9 vendemos, qu\xE9 ofrecemos, qu\xE9 servicios tenemos o pide ver opciones en general (sin importar c\xF3mo lo escriba), pres\xE9ntale de inmediato las categor\xEDas anteriores con sus rangos de precios reales y preg\xFAntale cu\xE1l categor\xEDa desea ver completa.
-3. Si escribi\xF3 una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cu\xE9ntame qu\xE9 equipo o servicio necesitas"; p\xEDdele amablemente aclarar qu\xE9 quiso decir mientras le recuerdas brevemente nuestras categor\xEDas (Laptops, Impresoras, Monitores o Reparaci\xF3n).`;
+\u{1F449} INSTRUCCI\xD3N DE COMPRENSI\xD3N NATURAL Y CIERRE DE VENTAS (CERO RESPUESTAS ROB\xD3TICAS):
+1. Tu **OBJETIVO PRINCIPAL ES CERRAR VENTAS**: si al cliente no le convence un equipo (por precio, gama o especificaciones), ofr\xE9cele siempre **alternativas reales de nuestro inventario explicando para qu\xE9 sirve cada opci\xF3n** (estudios, oficina, contabilidad, programaci\xF3n, dise\xF1o, etc.) hasta concretar la compra o cotizaci\xF3n en Odoo.
+2. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intenci\xF3n real usando el historial completo.
+3. Si pregunta qu\xE9 vendemos, qu\xE9 ofrecemos, qu\xE9 servicios tenemos o pide ver opciones en general (sin importar c\xF3mo lo escriba), pres\xE9ntale de inmediato las categor\xEDas anteriores con sus rangos de precios reales y preg\xFAntale cu\xE1l categor\xEDa desea ver completa.
+4. Si escribi\xF3 una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cu\xE9ntame qu\xE9 equipo o servicio necesitas"; p\xEDdele amablemente aclarar qu\xE9 quiso decir mientras le recuerdas brevemente nuestras categor\xEDas (Laptops, Impresoras, Monitores o Reparaci\xF3n).`;
   const inventoryContext = (relevantHighlight ? `RESUMEN DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock vendible):
 ${relevantHighlight}` : compactOverview) + quotationDirective;
   const learnedContext = getLearnedInsightsPromptContext();
