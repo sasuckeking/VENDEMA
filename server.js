@@ -11443,11 +11443,23 @@ function resolveDirectStoreQuestion(rawText, conv, quotedText) {
   if (isShippingQuery) {
     return `S\xED, realizamos env\xEDos a todo el pa\xEDs${namePart}. En Santo Domingo contamos con servicio a domicilio con pago contra entrega para tu total seguridad. \xBFEn qu\xE9 sector o provincia te encuentras? \u{1F69A}`;
   }
+  const asksInvoiceForWarranty = candidates.some(
+    (c) => /\b(factura|recibo|comprobante)\b/i.test(c) && /\bgarantia\b/i.test(c)
+  );
+  if (asksInvoiceForWarranty) {
+    return `S\xED${namePart}, para hacer v\xE1lida la garant\xEDa es recomendable presentar tu **factura o comprobante de compra** (tambi\xE9n podemos verificar tu compra en nuestro sistema si diste tu nombre o tel\xE9fono al ordenar).
+
+\u{1F6E1}\uFE0F *Nuestras garant\xEDas:*
+\u2022 Equipos reacondicionados Clase A: **6 meses de garant\xEDa**.
+\u2022 Equipos nuevos de caja: **1 a\xF1o de garant\xEDa**.
+
+\u{1F4CD} Recepci\xF3n de garant\xEDas: **Lunes a viernes de 8:30 AM a 6:00 PM** en la *Av. Charles de Gaulle No. 133, Santo Domingo Este*. \xBFEn qu\xE9 m\xE1s te podemos ayudar? \u{1F60A}`;
+  }
   const isWarrantyQuery = candidates.some(
-    (c) => /\b(tienen garantia|cuanto de garantia|que tiempo de garantia|garantia tienen|dan garantia)\b/i.test(c) || /^(garantia)\??$/i.test(c)
+    (c) => /\b(tienen garantia|cuanto de garantia|que tiempo de garantia|garantia tienen|dan garantia|como funciona la garantia|que cubre la garantia|donde llevo la garantia|horario de garantia|reclamar garantia|aplicar garantia|tiempo de garantia)\b/i.test(c) || /^(garantia)\??$/i.test(c)
   );
   if (isWarrantyQuery) {
-    return `Todos nuestros equipos reacondicionados cuentan con **garant\xEDa certificada de 6 meses por escrito** y los nuevos con **1 a\xF1o de garant\xEDa** con soporte t\xE9cnico directo en Todo Lapto. \xBFBuscas alguna laptop o equipo en espec\xEDfico? \u{1F6E1}\uFE0F`;
+    return `Todos nuestros equipos reacondicionados cuentan con **garant\xEDa certificada de 6 meses por escrito** y los nuevos con **1 a\xF1o de garant\xEDa** con soporte t\xE9cnico directo en Todo Lapto (recepci\xF3n de garant\xEDas de lunes a viernes de 8:30 AM a 6:00 PM en la *Av. Charles de Gaulle No. 133*). \xBFBuscas alguna laptop o necesitas ayuda con un equipo? \u{1F6E1}\uFE0F`;
   }
   const isPaymentQuery = candidates.some(
     (c) => /\b(metodos de pago|formas de pago|tienen cuenta|numero de cuenta|cuentas de banco|aceptan transferencia|aceptan tarjeta)\b/i.test(c) || /^(cuenta|cuentas|banco|transferencia)\??$/i.test(c)
@@ -12579,8 +12591,18 @@ function enforceRealInventoryOnAiReply(candidateReply, userText, fallbackCatalog
     return candidateReply;
   }
   console.warn(`\u{1F6E1}\uFE0F [Anti-Hallucination Guard]: Bloqueada respuesta con producto/URL inexistente en Odoo (fakeUrl=${hasFakeUrl}, fakeModel=${hasFakeModelName}).`);
+  const storeFallback = resolveDirectStoreQuestion(userText);
+  if (storeFallback) {
+    return storeFallback;
+  }
   if (fallbackCatalogBlock && fallbackCatalogBlock.trim()) {
     return fallbackCatalogBlock.trim();
+  }
+  const isNonShoppingQuestion = /\b(garantia|garantía|factura|recibo|comprobante|horario|ubicacion|ubicación|direccion|dirección|envio|envío|delivery|pago|transferencia|tarjeta)\b/i.test(
+    userText || ""
+  );
+  if (isNonShoppingQuestion) {
+    return `Con mucho gusto te ayudo. \xBFPodr\xEDas confirmarme tu consulta para darte el dato exacto? \u{1F60A}`;
   }
   const inStockLaptops = products.filter((p) => p.virtual_available > 0 && p.list_price > 1 && p.category === "laptop").sort((a, b) => b.list_price - a.list_price);
   const topPerf = inStockLaptops.slice(0, 5);

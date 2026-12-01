@@ -11228,14 +11228,21 @@ function resolveDirectStoreQuestion(rawText: string, conv?: Conversation, quoted
     return `Sí, realizamos envíos a todo el país${namePart}. En Santo Domingo contamos con servicio a domicilio con pago contra entrega para tu total seguridad. ¿En qué sector o provincia te encuentras? 🚚`;
   }
 
-  // 4. Garantía
+  // 4. Garantía (duración, factura/comprobante, cobertura, recepción)
+  const asksInvoiceForWarranty = candidates.some(
+    c => /\b(factura|recibo|comprobante)\b/i.test(c) && /\bgarantia\b/i.test(c)
+  );
+  if (asksInvoiceForWarranty) {
+    return `Sí${namePart}, para hacer válida la garantía es recomendable presentar tu **factura o comprobante de compra** (también podemos verificar tu compra en nuestro sistema si diste tu nombre o teléfono al ordenar).\n\n🛡️ *Nuestras garantías:*\n• Equipos reacondicionados Clase A: **6 meses de garantía**.\n• Equipos nuevos de caja: **1 año de garantía**.\n\n📍 Recepción de garantías: **Lunes a viernes de 8:30 AM a 6:00 PM** en la *Av. Charles de Gaulle No. 133, Santo Domingo Este*. ¿En qué más te podemos ayudar? 😊`;
+  }
+
   const isWarrantyQuery = candidates.some(c =>
-    /\b(tienen garantia|cuanto de garantia|que tiempo de garantia|garantia tienen|dan garantia)\b/i.test(c) ||
+    /\b(tienen garantia|cuanto de garantia|que tiempo de garantia|garantia tienen|dan garantia|como funciona la garantia|que cubre la garantia|donde llevo la garantia|horario de garantia|reclamar garantia|aplicar garantia|tiempo de garantia)\b/i.test(c) ||
     /^(garantia)\??$/i.test(c)
   );
 
   if (isWarrantyQuery) {
-    return `Todos nuestros equipos reacondicionados cuentan con **garantía certificada de 6 meses por escrito** y los nuevos con **1 año de garantía** con soporte técnico directo en Todo Lapto. ¿Buscas alguna laptop o equipo en específico? 🛡️`;
+    return `Todos nuestros equipos reacondicionados cuentan con **garantía certificada de 6 meses por escrito** y los nuevos con **1 año de garantía** con soporte técnico directo en Todo Lapto (recepción de garantías de lunes a viernes de 8:30 AM a 6:00 PM en la *Av. Charles de Gaulle No. 133*). ¿Buscas alguna laptop o necesitas ayuda con un equipo? 🛡️`;
   }
 
   // 5. Cuentas bancarias / Transferencias
@@ -12736,8 +12743,19 @@ function enforceRealInventoryOnAiReply(
   }
 
   console.warn(`🛡️ [Anti-Hallucination Guard]: Bloqueada respuesta con producto/URL inexistente en Odoo (fakeUrl=${hasFakeUrl}, fakeModel=${hasFakeModelName}).`);
+  const storeFallback = resolveDirectStoreQuestion(userText);
+  if (storeFallback) {
+    return storeFallback;
+  }
   if (fallbackCatalogBlock && fallbackCatalogBlock.trim()) {
     return fallbackCatalogBlock.trim();
+  }
+
+  const isNonShoppingQuestion = /\b(garantia|garantía|factura|recibo|comprobante|horario|ubicacion|ubicación|direccion|dirección|envio|envío|delivery|pago|transferencia|tarjeta)\b/i.test(
+    userText || ''
+  );
+  if (isNonShoppingQuestion) {
+    return `Con mucho gusto te ayudo. ¿Podrías confirmarme tu consulta para darte el dato exacto? 😊`;
   }
 
   const inStockLaptops = products
