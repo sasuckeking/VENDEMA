@@ -6358,7 +6358,7 @@ async function syncEvolutionChats(forceWide = false) {
         if (!conv.aiEnabled) continue;
         if (isWhatsAppGroup(conv.sessionId) || isWhatsAppGroup(conv.customerPhone)) continue;
         const cleanPhone = (conv.customerPhone || "").replace(/\D/g, "");
-        if (cleanPhone === appConfig.evolution.teamPhone || cleanPhone === appConfig.evolution.adminPhone || conv.customerName.toLowerCase().includes("soporte todo lapto")) {
+        if (cleanPhone === appConfig.evolution.teamPhone || conv.customerName.toLowerCase().includes("soporte todo lapto")) {
           continue;
         }
         const lastMsg = conv.messages[conv.messages.length - 1];
@@ -11819,7 +11819,7 @@ function resolveQuotedMessageDirectReply(conv, targetCustomerMsg) {
 function isGeneralStoreOfferOrCategoriesQuery(raw) {
   if (!raw) return false;
   const norm = raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  return /\b(cuales\s+productos|que\s+productos|productos\s+tienes|productos\s+tienen|ofreceme\s+tus\s+productos|ofreceme\s+tus\s+servicios|tus\s+productos|tus\s+servicios|que\s+servicios|servicios\s+tienes|servicios\s+ofrecen|que\s+venden|que\s+ofrecen|que\s+articulos|que\s+tienen\s+en\s+venta|ver\s+tus\s+productos)\b/i.test(
+  return /\b(cuales\s+productos|que\s+productos|productos\s+tienes|productos\s+tienen|ofreceme\s+tus\s+productos|ofreceme\s+tus\s+servicios|tus\s+productos|tus\s+servicios|sus\s+productos|sus\s+servicios|muestr[ae]\w*\s+(?:tus|sus|los)?\s*(?:productos|servicios)|ver\s+(?:tus|sus|los)?\s*(?:productos|servicios)|que\s+servicios|servicios\s+tienes|servicios\s+ofrecen|que\s+venden|que\s+ofrecen|que\s+articulos|que\s+tienen\s+en\s+venta)\b/i.test(
     norm
   );
 }
