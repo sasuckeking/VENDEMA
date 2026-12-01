@@ -2941,14 +2941,15 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
   isOdooSyncRunning = true;
 
   try {
-    // 1. Fetch ALL internal stock locations in Odoo so every available web-published item (including RCP/Recepcion, Almacen, Vitrina) is counted
+    // 1. Fetch ONLY the website sellable locations in Almacen General (TLP/Almacen & TLP/Vitrina) — matching website.warehouse_id = 1
+    // Excludes RCP/Recepcion, RMA/ALM, KCM, and TLP/Maikito Support so out-of-stock / non-web items are strictly discarded
     const locations = await callOdoo('object', 'execute_kw', [
       appConfig.odoo.db,
       appConfig.odoo.uid,
       appConfig.odoo.apiKey,
       'stock.location',
       'search_read',
-      [[['usage', '=', 'internal']]],
+      [[['usage', '=', 'internal'], '|', ['complete_name', '=', 'TLP/Almacen'], ['complete_name', '=', 'TLP/Vitrina']]],
       { fields: ['id', 'complete_name'] },
     ]);
 

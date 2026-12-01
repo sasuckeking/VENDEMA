@@ -4973,7 +4973,7 @@ async function syncOdooInventory() {
       appConfig.odoo.apiKey,
       "stock.location",
       "search_read",
-      [[["usage", "=", "internal"]]],
+      [[["usage", "=", "internal"], "|", ["complete_name", "=", "TLP/Almacen"], ["complete_name", "=", "TLP/Vitrina"]]],
       { fields: ["id", "complete_name"] }
     ]);
     const vendibleLocIds = Array.isArray(locations) ? locations.map((l) => l.id).filter(Boolean) : [];
