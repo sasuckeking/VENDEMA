@@ -4172,24 +4172,16 @@ async function syncEvolutionContactsDirectory(force = false): Promise<void> {
     if (!Array.isArray(contacts) || contacts.length === 0) return;
 
     const phonesByName = new Map<string, string>();
-    for (const c of contacts) {
-      const rJid = c.remoteJid || c.id || '';
-      if (rJid.endsWith('@s.whatsapp.net') && c.pushName && c.pushName.trim()) {
-        const phone = rJid.replace(/@.*$/, '').replace(/\D/g, '');
-        if (phone.length >= 10 && phone.length <= 13) {
-          phonesByName.set(c.pushName.trim().toLowerCase(), phone);
-        }
-      }
-    }
-
+    // Only link @lid to @s.whatsapp.net via verified remoteJidAlt (never guess by pushName, which merges distinct contacts with similar names)
     let mappedCount = 0;
     for (const c of contacts) {
       const rJid = c.remoteJid || c.id || '';
-      if (rJid.endsWith('@lid') && c.pushName && c.pushName.trim()) {
-        const matchedPhone = phonesByName.get(c.pushName.trim().toLowerCase());
-        if (matchedPhone) {
-          lidToPhoneMap.set(rJid, matchedPhone);
-          lidToPhoneMap.set(rJid.replace(/@.*$/, ''), matchedPhone);
+      const rAlt = c.remoteJidAlt || '';
+      if (rJid.endsWith('@lid') && rAlt.endsWith('@s.whatsapp.net')) {
+        const altPhone = rAlt.replace(/@.*$/, '').replace(/\D/g, '');
+        if (altPhone.length >= 10 && altPhone.length <= 13) {
+          lidToPhoneMap.set(rJid, altPhone);
+          lidToPhoneMap.set(rJid.replace(/@.*$/, ''), altPhone);
           mappedCount++;
         }
       }
@@ -4520,7 +4512,6 @@ async function syncEvolutionChats(forceWide = false): Promise<Conversation[]> {
       '42022144573632@lid': { phone: '18293210343', name: 'Wisleidy' },
       '277278978261173@lid': { phone: '18097689264', name: 'Luiggy Susana' },
       '156890961055828@lid': { phone: '18296226838', name: '+1 (829) 622-6838' },
-      '204247203340515@lid': { phone: '18297915402', name: 'Dorys Maria V. Suero' },
       '200162722996427@lid': { phone: '18496260800', name: 'Taly Artístico' },
     };
     for (const [lid, prof] of Object.entries(KNOWN_LID_PROFILES)) {
