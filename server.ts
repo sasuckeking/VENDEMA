@@ -8099,8 +8099,13 @@ Informa cordialmente al cliente que en este momento no tenemos unidades disponib
       }
     }
 
-    // If combined filters were too strict and yielded 0, relax to the primary filter so we still help the customer
-    if (filtered.length === 0) {
+    // If combined filters were too strict and yielded 0, relax to upgradable laptops (when asking 16GB/32GB/512GB/1TB) or the primary filter
+    const asksUpgradeableRamOrSsd = specFilters.some(sf => /16GB RAM|32GB RAM|512GB SSD|1TB/i.test(sf.label));
+    if (filtered.length === 0 && asksUpgradeableRamOrSsd) {
+      const baseUpgradable = laptopsInStock.filter(p => p.list_price >= 11000 && !/chromebook|chrobook|celeron/i.test(p.name));
+      filtered = (baseUpgradable.length > 0 ? baseUpgradable : laptopsInStock).slice(0, 8);
+      activeFilterLabels.push('Ampliables en tienda/taller a 16GB/32GB RAM y SSD');
+    } else if (filtered.length === 0) {
       if (brandFilter) {
         filtered = laptopsInStock.filter(brandFilter.matcher);
         if (filtered.length === 0) {
@@ -12235,11 +12240,12 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
 - 🖥️ Monitores (${monitorsSorted.length} modelos): desde RD$${minMonitor.toLocaleString()}.
 - ⌨️ Accesorios y Mejoras: Discos SSD, memorias RAM, cargadores originales, baterías, mochilas, teclados y mouse en stock.
 - 🔧 Servicio Técnico / Taller (Somos Todo Lapto — Venta y reparación de todo tipo de laptops en Av. Charles de Gaulle #133): Mantenimiento, Actualizaciones (RAM/SSD), Pantallas, Bisagras y Todo tipo de fallos.
-👉 INSTRUCCIÓN DE COMPRENSIÓN NATURAL Y CIERRE DE VENTAS (CERO RESPUESTAS ROBÓTICAS):
-1. Tu **OBJETIVO PRINCIPAL ES CERRAR VENTAS**: si al cliente no le convence un equipo (por precio, gama o especificaciones), ofrécele siempre **alternativas reales de nuestro inventario explicando para qué sirve cada opción** (estudios, oficina, contabilidad, programación, diseño, etc.) hasta concretar la compra o cotización en Odoo.
-2. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intención real usando el historial completo.
-3. Si pregunta qué vendemos, qué ofrecemos, qué servicios tenemos o pide ver opciones en general (sin importar cómo lo escriba), preséntale de inmediato las categorías anteriores con sus rangos de precios reales y pregúntale cuál categoría desea ver completa.
-4. Si escribió una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cuéntame qué equipo o servicio necesitas"; pídele amablemente aclarar qué quiso decir mientras le recuerdas brevemente nuestras categorías (Laptops, Impresoras, Monitores o Reparación).`;
+👉 REGLAS DE VENTAS, AMPLIACIONES Y CIERRE CONSULTIVO:
+1. **OBJETIVO PRINCIPAL — CERRAR VENTAS:** Pregunta siempre para qué uso necesita el equipo (oficina, universidad, diseño, programación, juegos) para recomendarle la configuración ideal. Si no le convence un modelo por precio o características, ofrécele **1 o 2 alternativas reales del catálogo** explicando qué ventaja tiene cada una para su caso de uso, buscando concretar el pedido (envío el mismo día y garantía de devolución de 30 días).
+2. **AMPLIACIONES DE RAM / SSD Y VARIANTE "AGOTADO" EN WEB:** Los equipos en \`todolapto.com.do\` se publican con base de **8 GB** o **16 GB RAM** y permiten ampliación física a **16 GB o 32 GB RAM** y mayor SSD instalada por nuestro técnico pagando solo la diferencia. Si un cliente pide **16 GB o 32 GB** o dice que una variante sale **"Agotado"** en la web, **NUNCA des la venta por perdida**: confírmale que **sí tenemos el equipo base** y que le instalamos la ampliación que necesite.
+3. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intención real usando el historial completo.
+4. Si pregunta qué vendemos, qué ofrecemos, qué servicios tenemos o pide ver opciones en general (sin importar cómo lo escriba), preséntale de inmediato las categorías anteriores con sus rangos de precios reales y pregúntale cuál categoría desea ver completa.
+5. Si escribió una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cuéntame qué equipo o servicio necesitas"; pídele amablemente aclarar qué quiso decir mientras le recuerdas brevemente nuestras categorías (Laptops, Impresoras, Monitores o Reparación).`;
 
   const inventoryContext = (relevantHighlight
     ? `RESUMEN DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock vendible):\n${relevantHighlight}`
