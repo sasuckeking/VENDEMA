@@ -5081,8 +5081,41 @@ async function syncOdooInventory() {
         }
       }
     }
+    const availableVariantsByTmplId = /* @__PURE__ */ new Map();
+    if (Array.isArray(odooProductRecords) && odooProductRecords.length > 0) {
+      const tmplIds = odooProductRecords.map((r) => r.id).filter(Boolean);
+      try {
+        const inStockVariants = await callOdoo("object", "execute_kw", [
+          appConfig.odoo.db,
+          appConfig.odoo.uid,
+          appConfig.odoo.apiKey,
+          "product.product",
+          "search_read",
+          [[["product_tmpl_id", "in", tmplIds], ["free_qty", ">", 0]]],
+          { fields: ["id", "product_tmpl_id", "display_name", "free_qty"], limit: 1500, context: odooContext }
+        ]);
+        if (Array.isArray(inStockVariants)) {
+          for (const v of inStockVariants) {
+            const tmplId = Array.isArray(v.product_tmpl_id) ? v.product_tmpl_id[0] : null;
+            if (!tmplId) continue;
+            const freeQ = Math.max(0, Number(v.free_qty) || 0);
+            if (freeQ <= 0) continue;
+            const entry = availableVariantsByTmplId.get(tmplId) || { configs: [], freeQty: 0 };
+            entry.freeQty += freeQ;
+            const cfgMatch = String(v.display_name || "").match(/\(([^()]+)\)\s*$/);
+            if (cfgMatch && cfgMatch[1] && !entry.configs.includes(cfgMatch[1].trim())) {
+              entry.configs.push(cfgMatch[1].trim());
+            }
+            availableVariantsByTmplId.set(tmplId, entry);
+          }
+        }
+      } catch (varErr) {
+        console.warn("[Odoo Variant Stock Sync Info]:", varErr?.message || varErr);
+      }
+    }
     const mapOdooRecordToProductItem = (p) => {
-      const totalStock = Math.max(Number(p.virtual_available) || 0, Number(p.qty_available) || 0);
+      const varInfo = availableVariantsByTmplId.get(p.id);
+      const totalStock = varInfo ? varInfo.freeQty : Math.max(0, Number(p.virtual_available) || 0);
       const odooCatName = Array.isArray(p.categ_id) ? String(p.categ_id[1] || "") : "";
       const odooBrandName = Array.isArray(p.brand_id) ? String(p.brand_id[1] || "") : "";
       const cat = categorizeOdooProduct(p.name || "", odooCatName);
@@ -5090,11 +5123,15 @@ async function syncOdooInventory() {
       const rawSaleDesc = typeof p.description_sale === "string" ? p.description_sale.replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/\s+/g, " ").trim() : "";
       const cleanEcomDesc = typeof p.description_ecommerce === "string" ? p.description_ecommerce.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/\s+/g, " ").trim() : "";
       const attrSpecsParts = [];
-      if (odooAttrs["Procesador"]) attrSpecsParts.push(`CPU: ${odooAttrs["Procesador"]}`);
-      if (odooAttrs["Ram"] || odooAttrs["ram"]) attrSpecsParts.push(`RAM: ${odooAttrs["Ram"] || odooAttrs["ram"]}`);
-      if (odooAttrs["Disco"]) attrSpecsParts.push(`Disco: ${odooAttrs["Disco"]}`);
-      if (odooAttrs["Pantalla Tactil"] || odooAttrs["Touch"]) {
-        attrSpecsParts.push(`Pantalla: ${odooAttrs["Pantalla Tactil"] || odooAttrs["Touch"]}`);
+      if (varInfo && varInfo.configs.length > 0) {
+        attrSpecsParts.push(`Disponible en: ${varInfo.configs.join(" / ")}`);
+      } else {
+        if (odooAttrs["Procesador"]) attrSpecsParts.push(`CPU: ${odooAttrs["Procesador"]}`);
+        if (odooAttrs["Ram"] || odooAttrs["ram"]) attrSpecsParts.push(`RAM: ${odooAttrs["Ram"] || odooAttrs["ram"]}`);
+        if (odooAttrs["Disco"]) attrSpecsParts.push(`Disco: ${odooAttrs["Disco"]}`);
+        if (odooAttrs["Pantalla Tactil"] || odooAttrs["Touch"]) {
+          attrSpecsParts.push(`Pantalla: ${odooAttrs["Pantalla Tactil"] || odooAttrs["Touch"]}`);
+        }
       }
       const specsSummary = [
         rawSaleDesc,
