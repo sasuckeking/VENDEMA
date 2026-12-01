@@ -4439,13 +4439,16 @@ async function syncEvolutionChats(forceWide = false): Promise<Conversation[]> {
           ? instList.find((i: any) => i.name === instance || i.instanceName === instance) || instList[0]
           : null;
         if (rec?.ownerJid && rec.ownerJid !== evolutionQrCache.ownerJid) {
+          const hadDifferentOwner = Boolean(evolutionQrCache.ownerJid);
           console.log(`📱 [WhatsApp Connected Owner]: ${rec.ownerJid} (${rec.profileName || instance})`);
           evolutionQrCache.ownerJid = rec.ownerJid;
           evolutionQrCache.profileName = rec.profileName || evolutionQrCache.profileName;
           evolutionQrCache.profilePicUrl = rec.profilePicUrl || evolutionQrCache.profilePicUrl;
-          // Mark existing pre-connection history as processed so connecting the Principal WhatsApp only replies to new messages
-          botStartupCutoffMs = getEffectiveCurrentDate().getTime() - 5000;
-          isFirstEvolutionSync = true;
+          // Only advance botStartupCutoffMs if switching from a DIFFERENT connected phone number; never drop messages on initial boot!
+          if (hadDifferentOwner) {
+            botStartupCutoffMs = getEffectiveCurrentDate().getTime() - 5000;
+            isFirstEvolutionSync = true;
+          }
         }
       }
     }
@@ -4614,6 +4617,16 @@ async function syncEvolutionChats(forceWide = false): Promise<Conversation[]> {
         const alreadyExists = isDuplicateChatMessage(conv.messages, parsedMsg);
 
         if (!alreadyExists) {
+          // Auto-resume AI if a previous human/tech pause is older than 4 hours and the customer starts a new message
+          if (!key.fromMe && conv.aiEnabled === false && conv.messages.length > 0) {
+            const prevMsg = conv.messages[conv.messages.length - 1];
+            const gapMs = new Date(parsedMsg.timestamp).getTime() - new Date(prevMsg.timestamp).getTime();
+            if (gapMs > 4 * 60 * 60 * 1000) {
+              conv.aiEnabled = true;
+              for (const k of getConversationContactKeys(conv)) aiEnabledBySession.set(k, true);
+              syncChatAiEnabledToSupabase(conv.customerPhone, conv.sessionId, conv.customerName, true, appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {});
+            }
+          }
           hydrateQuotedMessageById(parsedMsg, conv.messages, conv.customerName || pushName);
           conv.messages.push(parsedMsg);
           conv.messages.sort((a, b) => {
@@ -7967,9 +7980,11 @@ Informa cordialmente al cliente que en este momento no tenemos un modelo exacto 
       'sabados', 'sábados', 'lunes', 'direccion', 'dirección', 'ubicacion', 'ubicación', 'ubicados', 'quedan',
       'tienda', 'local', 'sucursal', 'envio', 'envíos', 'envios', 'delivery', 'despacho', 'domicilio',
       'garantia', 'garantía', 'garantias', 'garantías',
-      // Conversational metadata
+      // Conversational metadata & generic offer words (never match random watch batteries on "Cuales productos tienes?")
       'enviada', 'enviado', 'cliente', 'pudo', 'anterior', 'anteriormente', 'citado', 'citada', 'pregunta',
-      'preguntando', 'respuesta', 'duda', 'consulta'
+      'preguntando', 'respuesta', 'duda', 'consulta',
+      'producto', 'productos', 'servicio', 'servicios', 'articulo', 'articulos', 'artículo', 'artículos',
+      'equipo', 'equipos', 'ofrece', 'ofrecen', 'ofreceme', 'ofréceme', 'vende', 'venden', 'muestra'
     ]);
     const validShortTechTokens = new Set([
       'hp', 'pc', 'i3', 'i5', 'i7', 'i9', 'm1', 'm2', 'm3', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8',
@@ -11698,11 +11713,56 @@ function resolveQuotedMessageDirectReply(
   return null;
 }
 
+// Helper: Identify general store offer / product-overview / service-overview questions ("Cuales productos tienes?", "Ofreceme tus productos", "Ofreceme tus servicios", "Que venden?")
+function isGeneralStoreOfferOrCategoriesQuery(raw: string): boolean {
+  if (!raw) return false;
+  const norm = raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return /\b(cuales\s+productos|que\s+productos|productos\s+tienes|productos\s+tienen|ofreceme\s+tus\s+productos|ofreceme\s+tus\s+servicios|que\s+servicios|servicios\s+tienes|servicios\s+ofrecen|que\s+venden|que\s+ofrecen|que\s+articulos|que\s+tienen\s+en\s+venta|ver\s+tus\s+productos)\b/i.test(
+    norm
+  );
+}
+
+function buildGeneralStoreOfferSummary(conv?: Conversation, rawQuery = ''): string {
+  const customerName = conv?.customerName && !isGenericContactName(conv.customerName) ? conv.customerName.trim() : '';
+  const namePart = customerName ? `, ${customerName}` : '';
+  const inStock = products.filter(p => p.virtual_available > 0 && p.list_price > 1);
+  const laptops = [...inStock.filter(p => p.category === 'laptop')].sort((a, b) => a.list_price - b.list_price);
+  const printers = [...inStock.filter(p => p.category === 'impresora')].sort((a, b) => a.list_price - b.list_price);
+  const monitors = [...inStock.filter(p => p.category === 'monitor')].sort((a, b) => a.list_price - b.list_price);
+
+  const minLaptop = laptops[0]?.list_price || 4000;
+  const maxLaptop = laptops[laptops.length - 1]?.list_price || 28000;
+  const minPrinter = printers[0]?.list_price || 2500;
+  const minMonitor = monitors[0]?.list_price || 3500;
+
+  const asksServices = /\bservicios?\b/i.test(rawQuery);
+  const header = asksServices
+    ? `¡Con gusto${namePart}! 😊 En *Todo Lapto* ofrecemos tanto **venta de equipos con garantía** como **servicio técnico especializado**:`
+    : `¡Con gusto${namePart}! 😊 En *Todo Lapto* tenemos disponible en stock real:`;
+
+  return (
+    `${header}\n\n` +
+    `💻 *1. Laptops y Chromebooks (${laptops.length} modelos):* desde *RD$${minLaptop.toLocaleString()}* hasta *RD$${maxLaptop.toLocaleString()}* (Dell Latitude, Lenovo ThinkPad, HP ProBook, Asus, Acer — Reacondicionadas Clase A con 6 meses de garantía y Nuevas con 1 año).\n` +
+    `🖨️ *2. Impresoras (${printers.length} modelos):* desde *RD$${minPrinter.toLocaleString()}*.\n` +
+    `🖥️ *3. Monitores (${monitors.length} modelos):* desde *RD$${minMonitor.toLocaleString()}*.\n` +
+    `⌨️ *4. Accesorios y Mejoras:* Discos SSD, memorias RAM, cargadores originales, baterías, mochilas, mouse y teclados.\n` +
+    `🔧 *5. Taller y Servicio Técnico:* Diagnóstico, reparación y mantenimiento de laptops y PCs en nuestra tienda de la *Av. Charles de Gaulle No. 133*.\n\n` +
+    `¿Cuál categoría te interesa ver completa o qué equipo necesitas? (Ej: escríbeme *"Laptops"*, *"Impresoras"*, *"Monitores"* o tu presupuesto) 🛒`
+  );
+}
+
 // Helper: Direct deterministic catalog reply for product/category/brand/budget inquiries
 function resolveDirectCatalogReply(rawText: string, conv?: Conversation, hasQuote = false): string | null {
   if (hasQuote) return null;
   const cleaned = (rawText || '').trim();
   if (!cleaned || cleaned.length > 160) return null;
+  if (isRepairOrWorkshopMessage(cleaned)) return null;
+  if (isGeneralStoreOfferOrCategoriesQuery(cleaned)) {
+    return buildGeneralStoreOfferSummary(conv, cleaned);
+  }
 
   // Never send product catalog when customer is asking if the store buys articles/equipment
   if (isCustomerSellingOrStoreBuyingQuery(cleaned)) {
@@ -13049,6 +13109,9 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
           normalizedForIntent
         ));
 
+    const isGeneralOfferQuery = isGeneralStoreOfferOrCategoriesQuery(baseCustomerText);
+    const isBareQuestionMark = /^\s*[?¿]+\s*$/.test(baseCustomerText) && !hasQuote;
+
     if (humanOrTechEscalation) {
       aiReply = humanOrTechEscalation.reply;
       providerUsed = 'openai';
@@ -13058,6 +13121,15 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       if (humanOrTechEscalation.pauseAi) {
         autoPauseChatAiForTechnicianHandoff(conv);
       }
+    } else if (isGeneralOfferQuery) {
+      aiReply = buildGeneralStoreOfferSummary(conv, baseCustomerText);
+      providerUsed = 'openai';
+      modelUsed = 'store-categories-engine';
+    } else if (isBareQuestionMark) {
+      const cname = conv.customerName && !isGenericContactName(conv.customerName) ? `, ${conv.customerName}` : '';
+      aiReply = `¿Dime${cname}? 😊 ¿En qué equipo, producto o servicio técnico te podemos ayudar?`;
+      providerUsed = 'deterministic';
+      modelUsed = 'bare-question-clarifier';
     } else if (directSelectionOrDiscount) {
       aiReply = directSelectionOrDiscount.reply;
       providerUsed = 'openai';
@@ -13098,15 +13170,21 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
         candidateReply = catalogBlockMatch[1].trim();
       }
 
-      // Safety Guard 2 (Anti-Catalog-Dump & Anti-Hallucination Guard): Block any unrequested or template-placeholder catalog dumps
+      // Safety Guard 2 (Anti-Catalog-Dump & Anti-Hallucination Guard): Block only hallucinated templates or unrequested dumps on non-product queries
       const hasHallucinatedTemplateCatalog =
         /\*\(\.\.\.contin[uú]a enumerando/i.test(candidateReply) ||
         /https:\/\/todolapto\.com\.do\/shop\/\.\.\./i.test(candidateReply) ||
         /hp-15-dw1085nr/i.test(candidateReply);
+      const isProductIntent =
+        isGenericCategoryInquiry ||
+        isUseCaseRecommendationQuery ||
+        isGeneralOfferQuery ||
+        /\b(laptop|laptops|lapto|computadora|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
+          normalizedForIntent
+        );
       if (
         hasHallucinatedTemplateCatalog ||
-        (!isGenericCategoryInquiry &&
-          !isUseCaseRecommendationQuery &&
+        (!isProductIntent &&
           (/Cat[aá]logo completo de laptops/i.test(candidateReply) ||
             (candidateReply.match(/\*\d{1,2}\.\*\s*\*/g) || []).length >= 10))
       ) {

@@ -1498,6 +1498,8 @@ export async function syncChatAiEnabledToSupabase(
   } catch {}
 }
 
+const STALE_AI_PAUSE_MS = 4 * 60 * 60 * 1000; // Auto-expire human/tech pauses after 4 hours so new conversations days later never stay stuck in Humano
+
 export async function loadPausedAiContactsFromSupabase(
   url?: string,
   anonKey?: string
@@ -1507,11 +1509,14 @@ export async function loadPausedAiContactsFromSupabase(
   try {
     const { data, error } = await client
       .from('contactos_whatsapp')
-      .select('telefono, lid_jid')
+      .select('telefono, lid_jid, last_interaction')
       .eq('ai_enabled', false);
     if (error || !Array.isArray(data)) return [];
+    const now = Date.now();
     const keys: string[] = [];
     for (const row of data) {
+      const lastMs = row.last_interaction ? new Date(row.last_interaction).getTime() : 0;
+      if (lastMs > 0 && now - lastMs > STALE_AI_PAUSE_MS) continue;
       if (row.telefono) keys.push(String(row.telefono).replace(/\D/g, ''));
       if (row.lid_jid) keys.push(String(row.lid_jid));
     }
@@ -1535,11 +1540,16 @@ export async function isChatAiPausedInSupabase(
     if (cleanDigits.length === 0) return false;
     const { data, error } = await client
       .from('contactos_whatsapp')
-      .select('ai_enabled')
+      .select('ai_enabled, last_interaction')
       .in('telefono', cleanDigits)
       .eq('ai_enabled', false)
-      .limit(1);
-    return !error && Array.isArray(data) && data.length > 0;
+      .limit(3);
+    if (error || !Array.isArray(data) || data.length === 0) return false;
+    const now = Date.now();
+    return data.some(row => {
+      const lastMs = row.last_interaction ? new Date(row.last_interaction).getTime() : 0;
+      return !lastMs || now - lastMs <= STALE_AI_PAUSE_MS;
+    });
   } catch {
     return false;
   }
