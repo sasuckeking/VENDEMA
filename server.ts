@@ -2100,6 +2100,7 @@ D: {"tipo":"otro","es_comprobante":false,"query_busqueda":"","descripcion":"desc
 
 // Initial fallback products (immediately replaced on startup by 600+ real Odoo products)
 let products: ProductItem[] = [];
+let webPublishedProducts: ProductItem[] = [];
 
 // Per-chat AI pause overrides & transcriptions cache
 const aiEnabledBySession = new Map<string, boolean>();
@@ -3082,10 +3083,8 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
       }
     }
 
-    if (Array.isArray(odooProductRecords) && odooProductRecords.length > 0) {
-      const mapped: ProductItem[] = odooProductRecords
-        .map((p: any) => {
-          const totalStock = Math.max(Number(p.virtual_available) || 0, Number(p.qty_available) || 0);
+    const mapOdooRecordToProductItem = (p: any): ProductItem => {
+      const totalStock = Math.max(Number(p.virtual_available) || 0, Number(p.qty_available) || 0);
           const odooCatName = Array.isArray(p.categ_id) ? String(p.categ_id[1] || '') : '';
           const odooBrandName = Array.isArray(p.brand_id) ? String(p.brand_id[1] || '') : '';
           const cat = categorizeOdooProduct(p.name || '', odooCatName);
@@ -3160,10 +3159,50 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
             specsSummary,
             useCases,
           };
-        })
+    };
+
+    if (Array.isArray(odooProductRecords) && odooProductRecords.length > 0) {
+      const mapped: ProductItem[] = odooProductRecords
+        .map(mapOdooRecordToProductItem)
         .filter((p: ProductItem) => p.virtual_available > 0 && p.list_price > 1);
 
       products = mapped;
+
+      // Also sync published web catalog (todolapto.com.do) without location restriction so spec queries find all web-listed models
+      try {
+        const webRecords = await callOdoo('object', 'execute_kw', [
+          appConfig.odoo.db,
+          appConfig.odoo.uid,
+          appConfig.odoo.apiKey,
+          'product.template',
+          'search_read',
+          [[['website_published', '=', true], ['sale_ok', '=', true], ['active', '=', true], ['list_price', '>=', 1500]]],
+          {
+            fields: [
+              'name',
+              'list_price',
+              'virtual_available',
+              'qty_available',
+              'website_url',
+              'description_sale',
+              'description_ecommerce',
+              'product_variant_id',
+              'website_published',
+              'categ_id',
+              'brand_id',
+            ],
+            limit: 1000,
+            order: 'list_price asc',
+          },
+        ]);
+        if (Array.isArray(webRecords) && webRecords.length > 0) {
+          webPublishedProducts = webRecords
+            .map(mapOdooRecordToProductItem)
+            .filter((p: ProductItem) => p.list_price > 1);
+        }
+      } catch (webErr: any) {
+        console.warn('[Odoo Web Published Sync Info]:', webErr?.message || webErr);
+      }
       const laptopCount = products.filter(p => p.category === 'laptop').length;
       const printerCount = products.filter(p => p.category === 'impresora').length;
 
@@ -7052,7 +7091,11 @@ function formatWhatsAppProductBlock(p: ProductItem, idx: number): string {
   const specsLine = p.specsSummary || p.description_sale ? `\n⚙️ ${p.specsSummary || p.description_sale}` : '';
   const useLine = p.useCases && p.useCases.length > 0 ? `\n🎯 Ideal para: ${p.useCases.join(' · ')}` : '';
   const url = p.website_url ? `\n🔗 https://todolapto.com.do${p.website_url}` : '';
-  return `*${idx + 1}.* *${p.name}*\n💰 RD$${p.list_price.toLocaleString()} | 📦 ${p.virtual_available} unidad(es) | 🏷️ ${condBadge}${specsLine}${useLine}${url}`;
+  const stockBadge =
+    p.virtual_available > 0
+      ? `📦 ${p.virtual_available} unidad(es)`
+      : '🌐 Publicado en web (confirmar stock en tienda)';
+  return `*${idx + 1}.* *${p.name}*\n💰 RD$${p.list_price.toLocaleString()} | ${stockBadge} | 🏷️ ${condBadge}${specsLine}${useLine}${url}`;
 }
 
 function getLiveInventoryString(): string {
@@ -7747,6 +7790,57 @@ function isPositionalOrNumberSelection(raw: string): boolean {
 }
 
 // Search all Odoo products dynamically based on customer message, brand, budget, condition & use case
+function detectRequestedSpecs(text: string): Array<{ label: string; matcher: (p: ProductItem) => boolean }> {
+  const norm = (text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const specs: Array<{ label: string; matcher: (p: ProductItem) => boolean }> = [];
+  const haystack = (p: ProductItem) =>
+    `${p.name} ${p.description_sale || ''} ${p.specsSummary || ''} ${p.odooCategory || ''}`
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+  if (/\b(?:core\s*)?i7\b/i.test(norm)) {
+    specs.push({ label: 'Intel Core i7', matcher: p => /\bi7\b|\bi7-\d/i.test(haystack(p)) });
+  }
+  if (/\b(?:core\s*)?i5\b/i.test(norm)) {
+    specs.push({ label: 'Intel Core i5', matcher: p => /\bi5\b|\bi5-\d/i.test(haystack(p)) });
+  }
+  if (/\b(?:core\s*)?i3\b/i.test(norm)) {
+    specs.push({ label: 'Intel Core i3', matcher: p => /\bi3\b|\bi3-\d/i.test(haystack(p)) });
+  }
+  if (/\b(?:core\s*)?i9\b/i.test(norm)) {
+    specs.push({ label: 'Intel Core i9', matcher: p => /\bi9\b|\bi9-\d/i.test(haystack(p)) });
+  }
+  if (/\bryzen\b/i.test(norm)) {
+    specs.push({ label: 'AMD Ryzen', matcher: p => /\bryzen\b/i.test(haystack(p)) });
+  }
+  if (/\bceleron\b/i.test(norm)) {
+    specs.push({ label: 'Intel Celeron', matcher: p => /\bceleron\b/i.test(haystack(p)) });
+  }
+  if (/\b16\s*gb\b/i.test(norm)) {
+    specs.push({ label: '16GB RAM', matcher: p => /\b16\s*gb\b/i.test(haystack(p)) });
+  }
+  if (/\b32\s*gb\b/i.test(norm)) {
+    specs.push({ label: '32GB RAM', matcher: p => /\b32\s*gb\b/i.test(haystack(p)) });
+  }
+  if (/\b512\s*gb\b/i.test(norm)) {
+    specs.push({ label: '512GB SSD', matcher: p => /\b512\s*gb\b/i.test(haystack(p)) });
+  }
+  if (/\b1\s*tb\b/i.test(norm)) {
+    specs.push({ label: '1TB', matcher: p => /\b1\s*tb\b/i.test(haystack(p)) });
+  }
+  if (/\b(?:touch|tactil|2\s*en\s*1|x360|yoga)\b/i.test(norm)) {
+    specs.push({ label: 'Touch / 2 en 1', matcher: p => /\b(?:touch|tactil|2\s*en\s*1|x360|yoga|convertible)\b/i.test(haystack(p)) });
+  }
+  if (/\b(?:nvidia|gtx|rtx|dedicada|tarjeta\s+de\s+video)\b/i.test(norm)) {
+    specs.push({ label: 'Gráficos NVIDIA / Dedicada', matcher: p => /\b(?:nvidia|gtx|rtx|quadro|radeon)\b/i.test(haystack(p)) });
+  }
+  return specs;
+}
+
 function getRelevantProductsHighlight(
   latestQueryText: string,
   fullContextText = '',
@@ -7801,27 +7895,47 @@ function getRelevantProductsHighlight(
   const sections: string[] = [];
 
   // Detect active filters in the customer's current message
-  const brandFilter = detectRequestedBrandOrLine(userOnlyLatest);
-  const budgetFilter = extractBudgetQuery(userOnlyLatest);
-  const useCaseFilter = detectRequestedUseCase(userOnlyLatest);
+  let brandFilter = detectRequestedBrandOrLine(userOnlyLatest);
+  let budgetFilter = extractBudgetQuery(userOnlyLatest);
+  let useCaseFilter = detectRequestedUseCase(userOnlyLatest);
+  let specFilters = detectRequestedSpecs(userOnlyLatest);
   let genericFamily = detectGenericProductFamily(cleanLatest);
 
   // Follow-up Context Inheritance:
-  // If the customer sends a follow-up like "no tengo algo en mente cuales tienes?", "cuales tienes?",
-  // "muestrame las que tienes", "todas", "mandame el catalogo", or specifies a brand/budget/useCase
-  // after asking for a product category in the recent conversation turns, inherit the category from recentConversationText!
+  // If the customer sends a follow-up like "Tienes ?", "no tengo algo en mente cuales tienes?", "cuales tienes?",
+  // "muestrame las que tienes", "todas", "mandame el catalogo", or specifies a brand/budget/useCase/spec
+  // after asking for a product category/spec in the recent conversation turns, inherit them from recentConversationText!
   const isCatalogFollowUpRequest =
-    /\b(cu[aá]les|cuales|qu[eé]\s+tienes|que\s+tienes|qu[eé]\s+tienen|que\s+tienen|cu[aá]les\s+tienes|cu[aá]les\s+tienen|no\s+tengo\s+algo\s+en\s+mente|mu[eé]strame|mostrar|m[aá]ndame|env[ií]ame|cat[aá]logo|catalogo|lista|todas|todos|opciones|modelos|disponibles|verlas|verlos|dime\s+cu[aá]les|ense[ñn]ame)\b/i.test(
+    /\b(cu[aá]les|cuales|qu[eé]\s+tienes|que\s+tienes|qu[eé]\s+tienen|que\s+tienen|tienes|tienen|hay|cu[aá]les\s+tienes|cu[aá]les\s+tienen|no\s+tengo\s+algo\s+en\s+mente|mu[eé]strame|mostrar|m[aá]ndame|env[ií]ame|cat[aá]logo|catalogo|lista|todas|todos|opciones|modelos|disponibles|verlas|verlos|dime\s+cu[aá]les|ense[ñn]ame)\b/i.test(
       cleanLatest
     );
 
-  if (!genericFamily && recentConversationText) {
+  if (recentConversationText) {
     const recentLines = recentConversationText.split('\n');
     for (const line of recentLines) {
-      const inheritedFamily = detectGenericProductFamily(line);
-      if (inheritedFamily && (isCatalogFollowUpRequest || brandFilter || budgetFilter || useCaseFilter)) {
-        genericFamily = inheritedFamily;
-        break;
+      if (!genericFamily) {
+        const inheritedFamily = detectGenericProductFamily(line);
+        if (inheritedFamily && (isCatalogFollowUpRequest || brandFilter || budgetFilter || useCaseFilter || specFilters.length > 0)) {
+          genericFamily = inheritedFamily;
+        }
+      }
+      if (isCatalogFollowUpRequest) {
+        if (specFilters.length === 0) {
+          const inheritedSpecs = detectRequestedSpecs(line);
+          if (inheritedSpecs.length > 0) specFilters = inheritedSpecs;
+        }
+        if (!brandFilter) {
+          const inheritedBrand = detectRequestedBrandOrLine(line);
+          if (inheritedBrand) brandFilter = inheritedBrand;
+        }
+        if (!budgetFilter) {
+          const inheritedBudget = extractBudgetQuery(line);
+          if (inheritedBudget) budgetFilter = inheritedBudget;
+        }
+        if (!useCaseFilter) {
+          const inheritedUse = detectRequestedUseCase(line);
+          if (inheritedUse) useCaseFilter = inheritedUse;
+        }
       }
     }
   }
@@ -7856,7 +7970,7 @@ function getRelevantProductsHighlight(
   if (
     !isSingleModelOrSelection &&
     genericFamily &&
-    (genericFamily.id !== 'laptop' || (!brandFilter && !budgetFilter && !useCaseFilter && !wantsOnlyNew))
+    (genericFamily.id !== 'laptop' || (!brandFilter && !budgetFilter && !useCaseFilter && !wantsOnlyNew && specFilters.length === 0))
   ) {
     let familyProducts = inStock.filter(genericFamily.matcher);
 
@@ -7937,12 +8051,30 @@ ${itemsListFormatted}${catalogFooter}
 Informa cordialmente al cliente que en este momento no tenemos unidades disponibles de ${genericFamily.label}${brandFilter ? ` marca ${brandFilter.label}` : ''} en stock físico, y ofrécele alternativas o verificar próxima llegada.`
       );
     }
-  } else if (!isSingleModelOrSelection && (brandFilter || budgetFilter || useCaseFilter || wantsOnlyNew)) {
-    // 3. Apply Combined or Individual Smart Filters for Laptops (Brand, Budget, Use Case)
+  } else if (!isSingleModelOrSelection && (brandFilter || budgetFilter || useCaseFilter || wantsOnlyNew || specFilters.length > 0)) {
+    // 3. Apply Combined or Individual Smart Filters for Laptops (Brand, Budget, Use Case, Specs/CPU/RAM/SSD)
     hasPrimaryFilterSection = true;
     let filtered = [...laptopsInStock];
     const activeFilterLabels: string[] = [];
 
+    if (specFilters.length > 0) {
+      for (const sf of specFilters) {
+        filtered = filtered.filter(sf.matcher);
+        activeFilterLabels.push(sf.label);
+      }
+      // Also include matching web-published models (todolapto.com.do) that may reside in another location or be published on the website
+      if (webPublishedProducts.length > 0) {
+        const existingIds = new Set(filtered.map(p => p.id));
+        for (const wp of webPublishedProducts) {
+          if (existingIds.has(wp.id)) continue;
+          if (wp.category !== 'laptop') continue;
+          if (specFilters.every(sf => sf.matcher(wp))) {
+            filtered.push(wp);
+            existingIds.add(wp.id);
+          }
+        }
+      }
+    }
     if (brandFilter) {
       filtered = filtered.filter(brandFilter.matcher);
       activeFilterLabels.push(`Marca/Línea: ${brandFilter.label}`);
@@ -11862,7 +11994,35 @@ function resolveDirectCatalogReply(rawText: string, conv?: Conversation, hasQuot
   const customerName = conv?.customerName && !isGenericContactName(conv.customerName) ? conv.customerName.trim() : '';
   const namePart = customerName ? `, ${customerName}` : '';
 
-  const highlight = getRelevantProductsHighlight(cleaned, '');
+  // Combine consecutive trailing customer messages (e.g. "Quiero una laptop i7" + "Tienes ?") so spec/category context is preserved
+  const trailingCustomerMsgs: string[] = [];
+  if (conv?.messages && conv.messages.length > 0) {
+    for (let i = conv.messages.length - 1; i >= 0; i--) {
+      const m = conv.messages[i];
+      if (m.sender !== 'customer') break;
+      const txt = (m.transcription || m.content || '').trim();
+      if (txt) trailingCustomerMsgs.unshift(txt);
+      if (trailingCustomerMsgs.length >= 3) break;
+    }
+  }
+  const isShortFollowUp =
+    cleaned.length <= 40 &&
+    /^(?:tienes|tienen|hay|cu[aá]les|cuales|cu[aá]l|cual|dime|mu[eé]strame|env[ií]ame|m[aá]ndame|a\s*ver|info|precio|cu[aá]nto|\?|\s)+$/i.test(
+      cleaned
+    );
+  const effectiveQuery =
+    isShortFollowUp && trailingCustomerMsgs.length > 1
+      ? trailingCustomerMsgs.join(' ')
+      : cleaned;
+  const recentHistoryText = (conv?.messages || [])
+    .filter(m => m.sender === 'customer')
+    .slice(-5)
+    .map(m => (m.transcription || m.content || '').trim())
+    .filter(Boolean)
+    .reverse()
+    .join('\n');
+
+  const highlight = getRelevantProductsHighlight(effectiveQuery, '', recentHistoryText);
   if (!highlight) return null;
 
   const catalogBlock = highlight.match(/<!-- \[CATALOG_BLOCK_START\] -->\s*([\s\S]*?)\s*<!-- \[CATALOG_BLOCK_END\] -->/);
