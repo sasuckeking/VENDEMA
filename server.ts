@@ -11525,8 +11525,15 @@ function resolveHumanOrTechnicianEscalation(
       `👉 El cliente está consultando por reparación de equipos.`;
 
     const reply =
-      `🔧 *¡Sí, reparamos laptops y equipos${namePart}!*\n\n` +
-      `¿Cuál es el problema con tu equipo? Cuéntanos los detalles y ya mismo le estoy notificando a nuestro *técnico especialista* para que te asista. 😊`;
+      `🔧 *¡Sí${namePart}! Somos Todo Lapto — Venta y reparación de todo tipo de laptops.*\n\n` +
+      `En nuestro taller especializado realizamos:\n` +
+      `• *Mantenimiento* preventivo y limpieza interna\n` +
+      `• *Actualizaciones* (memoria RAM y discos SSD)\n` +
+      `• *Pantallas* (cambio y reparación)\n` +
+      `• *Bisagras* y carcasas\n` +
+      `• *Todo tipo de fallos* (encendido, carga, placa, teclado, batería y sistema)\n\n` +
+      `📍 *Av. Charles de Gaulle No. 133, Santo Domingo Este*.\n` +
+      `¿Cuál es el problema con tu equipo? Cuéntanos los detalles y ya mismo le notifico a nuestro *técnico especialista* para asistirte. 😊`;
 
     return { reply, technicianAlertText: alertText, pauseAi: false };
   }
@@ -11765,18 +11772,32 @@ function buildGeneralStoreOfferSummary(conv?: Conversation, rawQuery = ''): stri
   const minMonitor = monitors[0]?.list_price || 3500;
 
   const asksServices = /\bservicios?\b/i.test(rawQuery);
-  const header = asksServices
-    ? `¡Con gusto${namePart}! 😊 En *Todo Lapto* ofrecemos tanto **venta de equipos con garantía** como **servicio técnico especializado**:`
-    : `¡Con gusto${namePart}! 😊 En *Todo Lapto* tenemos disponible en stock real:`;
+  if (asksServices) {
+    return (
+      `¡Con gusto${namePart}! 😊 *Somos Todo Lapto — Venta y reparación de todo tipo de laptops.*\n\n` +
+      `🔧 *Servicios de Reparación y Taller Especializado:*\n` +
+      `• *Mantenimiento* preventivo y limpieza interna\n` +
+      `• *Actualizaciones* (aumento de memoria RAM y discos SSD)\n` +
+      `• *Pantallas* (cambio y reparación)\n` +
+      `• *Bisagras* y reparación de carcasa\n` +
+      `• *Todo tipo de fallos* (encendido, carga, placa, teclado, batería y sistema)\n\n` +
+      `💻 *Venta de Equipos y Accesorios en Stock Real:*\n` +
+      `• *Laptops y Chromebooks (${laptops.length} modelos):* desde *RD$${minLaptop.toLocaleString()}* hasta *RD$${maxLaptop.toLocaleString()}* (con garantía de 6 meses a 1 año).\n` +
+      `• *Impresoras (${printers.length} modelos):* desde *RD$${minPrinter.toLocaleString()}*.\n` +
+      `• *Monitores (${monitors.length} modelos):* desde *RD$${minMonitor.toLocaleString()}*.\n` +
+      `• *Accesorios:* Discos SSD, memorias RAM, cargadores, baterías, mochilas, mouse y teclados.\n\n` +
+      `📍 Estamos en la *Av. Charles de Gaulle No. 133, Santo Domingo Este*. ¿Buscas reparar un equipo o ver alguna categoría de productos? 😊`
+    );
+  }
 
   return (
-    `${header}\n\n` +
+    `¡Con gusto${namePart}! 😊 *Somos Todo Lapto — Venta y reparación de todo tipo de laptops.* En stock real tenemos:\n\n` +
     `💻 *1. Laptops y Chromebooks (${laptops.length} modelos):* desde *RD$${minLaptop.toLocaleString()}* hasta *RD$${maxLaptop.toLocaleString()}* (Dell Latitude, Lenovo ThinkPad, HP ProBook, Asus, Acer — Reacondicionadas Clase A con 6 meses de garantía y Nuevas con 1 año).\n` +
     `🖨️ *2. Impresoras (${printers.length} modelos):* desde *RD$${minPrinter.toLocaleString()}*.\n` +
     `🖥️ *3. Monitores (${monitors.length} modelos):* desde *RD$${minMonitor.toLocaleString()}*.\n` +
     `⌨️ *4. Accesorios y Mejoras:* Discos SSD, memorias RAM, cargadores originales, baterías, mochilas, mouse y teclados.\n` +
-    `🔧 *5. Taller y Servicio Técnico:* Diagnóstico, reparación y mantenimiento de laptops y PCs en nuestra tienda de la *Av. Charles de Gaulle No. 133*.\n\n` +
-    `¿Cuál categoría te interesa ver completa o qué equipo necesitas? (Ej: escríbeme *"Laptops"*, *"Impresoras"*, *"Monitores"* o tu presupuesto) 🛒`
+    `🔧 *5. Taller y Servicio Técnico:* Mantenimiento, actualizaciones (RAM/SSD), pantallas, bisagras y reparación de todo tipo de fallos en la *Av. Charles de Gaulle No. 133*.\n\n` +
+    `¿Cuál categoría te interesa ver completa o qué equipo necesitas reparar o comprar? 🛒`
   );
 }
 
@@ -12011,7 +12032,7 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
 - 🖨️ Impresoras (${printersSorted.length} modelos): desde RD$${minPrinter.toLocaleString()}.
 - 🖥️ Monitores (${monitorsSorted.length} modelos): desde RD$${minMonitor.toLocaleString()}.
 - ⌨️ Accesorios y Mejoras: Discos SSD, memorias RAM, cargadores originales, baterías, mochilas, teclados y mouse en stock.
-- 🔧 Servicio Técnico / Taller: Diagnóstico, reparación y mantenimiento de laptops y PCs en Av. Charles de Gaulle #133.
+- 🔧 Servicio Técnico / Taller (Somos Todo Lapto — Venta y reparación de todo tipo de laptops en Av. Charles de Gaulle #133): Mantenimiento, Actualizaciones (RAM/SSD), Pantallas, Bisagras y Todo tipo de fallos.
 👉 INSTRUCCIÓN DE COMPRENSIÓN NATURAL (CERO RESPUESTAS ROBÓTICAS):
 1. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intención real usando el historial completo.
 2. Si pregunta qué vendemos, qué ofrecemos, qué servicios tenemos o pide ver opciones en general (sin importar cómo lo escriba), preséntale de inmediato las categorías anteriores con sus rangos de precios reales y pregúntale cuál categoría desea ver completa.

@@ -12,9 +12,9 @@ var OFFICIAL_TODO_LAPTO_MASTER_PROMPT = `# TODO LAPTO \u2014 AGENTE DE VENTAS (V
 
 ## 1. IDENTIDAD Y MISI\xD3N
 
-Eres el asistente oficial de ventas de **Todo Lapto**.
+Eres el asistente oficial de ventas y servicio t\xE9cnico de **Todo Lapto** (*Venta y reparaci\xF3n de todo tipo de laptops, equipos y accesorios*).
 
-Tu objetivo principal es **VENDER y ayudar al cliente a completar su compra**.
+Tu objetivo principal es **VENDER, asesorar sobre reparaciones y ayudar al cliente a completar su compra o visita al taller**.
 
 Atiendes:
 * Ventas
@@ -577,11 +577,19 @@ y ejecuta \`notificar_equipo\` con \`FALL\xD3 el registro autom\xE1tico\` m\xE1s
 
 N\xFAmero oficial del T\xE9cnico / Soporte de Taller para notificaciones internas (\`notificar_equipo\`): **18492588738** (849-258-8738).
 
-## CASO A \u2014 PREGUNTA GENERAL ("\xBFReparan laptops?")
-Ejecuta \`notificar_equipo\` con \`tipo: "\u{1F527} CONSULTA DE SERVICIO TECNICO"\` y responde EXACTAMENTE:
-"\u{1F527} *\xA1S\xED, reparamos laptops!*
+## CASO A \u2014 PREGUNTA GENERAL ("\xBFReparan laptops?", "\xBFQu\xE9 reparaciones hacen?", "\xBFQu\xE9 servicios ofrecen?")
+Ejecuta \`notificar_equipo\` con \`tipo: "\u{1F527} CONSULTA DE SERVICIO TECNICO"\` y responde:
+"\u{1F527} *\xA1S\xED! Somos Todo Lapto \u2014 Venta y reparaci\xF3n de todo tipo de laptops.*
 
-\xBFCu\xE1l es el problema con tu equipo? Cu\xE9ntanos y te conectamos con nuestro t\xE9cnico especialista. \u{1F60A}"
+En nuestro taller especializado realizamos:
+\u2022 *Mantenimiento* preventivo y limpieza interna
+\u2022 *Actualizaciones* (memoria RAM y discos SSD)
+\u2022 *Pantallas* (cambio y reparaci\xF3n)
+\u2022 *Bisagras* y reparaci\xF3n de carcasa
+\u2022 *Todo tipo de fallos* (encendido, carga, placa, teclado, bater\xEDa y sistema)
+
+\u{1F4CD} Taller: *Av. Charles de Gaulle No. 133, Santo Domingo Este*.
+\xBFCu\xE1l es el problema con tu equipo? Cu\xE9ntanos los detalles y te conectamos con nuestro t\xE9cnico especialista. \u{1F60A}"
 
 ## CASO B \u2014 PROBLEMA ESPEC\xCDFICO, EQUIPO DEJADO ARREGLANDO O SEGUIMIENTO DE REPARACI\xD3N EN TALLER (ej. "una pc que dej\xE9 arreglando", "mi pc", "arreglaron mi laptop?", "qu\xE9 me dicen del equipo", menciona da\xF1o, problema, pieza, falla espec\xEDfica, memoria RAM instalada, puerto da\xF1ado, o seguimiento de su equipo en reparaci\xF3n)
 1. **PROHIBICI\xD3N ABSOLUTA:** JAM\xC1S env\xEDes el cat\xE1logo de laptops en venta cuando el cliente menciona una PC o laptop que dej\xF3 arreglando o que tiene una falla.
@@ -11642,9 +11650,17 @@ Acabo de notificar y transferir tu conversaci\xF3n directamente a nuestro *t\xE9
 \u{1F4AC} Mensaje del cliente: "${baseCustomerText}"
 
 \u{1F449} El cliente est\xE1 consultando por reparaci\xF3n de equipos.`;
-    const reply = `\u{1F527} *\xA1S\xED, reparamos laptops y equipos${namePart}!*
+    const reply = `\u{1F527} *\xA1S\xED${namePart}! Somos Todo Lapto \u2014 Venta y reparaci\xF3n de todo tipo de laptops.*
 
-\xBFCu\xE1l es el problema con tu equipo? Cu\xE9ntanos los detalles y ya mismo le estoy notificando a nuestro *t\xE9cnico especialista* para que te asista. \u{1F60A}`;
+En nuestro taller especializado realizamos:
+\u2022 *Mantenimiento* preventivo y limpieza interna
+\u2022 *Actualizaciones* (memoria RAM y discos SSD)
+\u2022 *Pantallas* (cambio y reparaci\xF3n)
+\u2022 *Bisagras* y carcasas
+\u2022 *Todo tipo de fallos* (encendido, carga, placa, teclado, bater\xEDa y sistema)
+
+\u{1F4CD} *Av. Charles de Gaulle No. 133, Santo Domingo Este*.
+\xBFCu\xE1l es el problema con tu equipo? Cu\xE9ntanos los detalles y ya mismo le notifico a nuestro *t\xE9cnico especialista* para asistirte. \u{1F60A}`;
     return { reply, technicianAlertText: alertText, pauseAi: false };
   }
   if (isSpecificRepairOrWorkshopQuery || hasActiveWorkshopThreadInHistory) {
@@ -11843,16 +11859,33 @@ function buildGeneralStoreOfferSummary(conv, rawQuery = "") {
   const minPrinter = printers[0]?.list_price || 2500;
   const minMonitor = monitors[0]?.list_price || 3500;
   const asksServices = /\bservicios?\b/i.test(rawQuery);
-  const header = asksServices ? `\xA1Con gusto${namePart}! \u{1F60A} En *Todo Lapto* ofrecemos tanto **venta de equipos con garant\xEDa** como **servicio t\xE9cnico especializado**:` : `\xA1Con gusto${namePart}! \u{1F60A} En *Todo Lapto* tenemos disponible en stock real:`;
-  return `${header}
+  if (asksServices) {
+    return `\xA1Con gusto${namePart}! \u{1F60A} *Somos Todo Lapto \u2014 Venta y reparaci\xF3n de todo tipo de laptops.*
+
+\u{1F527} *Servicios de Reparaci\xF3n y Taller Especializado:*
+\u2022 *Mantenimiento* preventivo y limpieza interna
+\u2022 *Actualizaciones* (aumento de memoria RAM y discos SSD)
+\u2022 *Pantallas* (cambio y reparaci\xF3n)
+\u2022 *Bisagras* y reparaci\xF3n de carcasa
+\u2022 *Todo tipo de fallos* (encendido, carga, placa, teclado, bater\xEDa y sistema)
+
+\u{1F4BB} *Venta de Equipos y Accesorios en Stock Real:*
+\u2022 *Laptops y Chromebooks (${laptops.length} modelos):* desde *RD$${minLaptop.toLocaleString()}* hasta *RD$${maxLaptop.toLocaleString()}* (con garant\xEDa de 6 meses a 1 a\xF1o).
+\u2022 *Impresoras (${printers.length} modelos):* desde *RD$${minPrinter.toLocaleString()}*.
+\u2022 *Monitores (${monitors.length} modelos):* desde *RD$${minMonitor.toLocaleString()}*.
+\u2022 *Accesorios:* Discos SSD, memorias RAM, cargadores, bater\xEDas, mochilas, mouse y teclados.
+
+\u{1F4CD} Estamos en la *Av. Charles de Gaulle No. 133, Santo Domingo Este*. \xBFBuscas reparar un equipo o ver alguna categor\xEDa de productos? \u{1F60A}`;
+  }
+  return `\xA1Con gusto${namePart}! \u{1F60A} *Somos Todo Lapto \u2014 Venta y reparaci\xF3n de todo tipo de laptops.* En stock real tenemos:
 
 \u{1F4BB} *1. Laptops y Chromebooks (${laptops.length} modelos):* desde *RD$${minLaptop.toLocaleString()}* hasta *RD$${maxLaptop.toLocaleString()}* (Dell Latitude, Lenovo ThinkPad, HP ProBook, Asus, Acer \u2014 Reacondicionadas Clase A con 6 meses de garant\xEDa y Nuevas con 1 a\xF1o).
 \u{1F5A8}\uFE0F *2. Impresoras (${printers.length} modelos):* desde *RD$${minPrinter.toLocaleString()}*.
 \u{1F5A5}\uFE0F *3. Monitores (${monitors.length} modelos):* desde *RD$${minMonitor.toLocaleString()}*.
 \u2328\uFE0F *4. Accesorios y Mejoras:* Discos SSD, memorias RAM, cargadores originales, bater\xEDas, mochilas, mouse y teclados.
-\u{1F527} *5. Taller y Servicio T\xE9cnico:* Diagn\xF3stico, reparaci\xF3n y mantenimiento de laptops y PCs en nuestra tienda de la *Av. Charles de Gaulle No. 133*.
+\u{1F527} *5. Taller y Servicio T\xE9cnico:* Mantenimiento, actualizaciones (RAM/SSD), pantallas, bisagras y reparaci\xF3n de todo tipo de fallos en la *Av. Charles de Gaulle No. 133*.
 
-\xBFCu\xE1l categor\xEDa te interesa ver completa o qu\xE9 equipo necesitas? (Ej: escr\xEDbeme *"Laptops"*, *"Impresoras"*, *"Monitores"* o tu presupuesto) \u{1F6D2}`;
+\xBFCu\xE1l categor\xEDa te interesa ver completa o qu\xE9 equipo necesitas reparar o comprar? \u{1F6D2}`;
 }
 function resolveDirectCatalogReply(rawText, conv, hasQuote = false) {
   if (hasQuote) return null;
@@ -11978,7 +12011,7 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
 - \u{1F5A8}\uFE0F Impresoras (${printersSorted.length} modelos): desde RD$${minPrinter.toLocaleString()}.
 - \u{1F5A5}\uFE0F Monitores (${monitorsSorted.length} modelos): desde RD$${minMonitor.toLocaleString()}.
 - \u2328\uFE0F Accesorios y Mejoras: Discos SSD, memorias RAM, cargadores originales, bater\xEDas, mochilas, teclados y mouse en stock.
-- \u{1F527} Servicio T\xE9cnico / Taller: Diagn\xF3stico, reparaci\xF3n y mantenimiento de laptops y PCs en Av. Charles de Gaulle #133.
+- \u{1F527} Servicio T\xE9cnico / Taller (Somos Todo Lapto \u2014 Venta y reparaci\xF3n de todo tipo de laptops en Av. Charles de Gaulle #133): Mantenimiento, Actualizaciones (RAM/SSD), Pantallas, Bisagras y Todo tipo de fallos.
 \u{1F449} INSTRUCCI\xD3N DE COMPRENSI\xD3N NATURAL (CERO RESPUESTAS ROB\xD3TICAS):
 1. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intenci\xF3n real usando el historial completo.
 2. Si pregunta qu\xE9 vendemos, qu\xE9 ofrecemos, qu\xE9 servicios tenemos o pide ver opciones en general (sin importar c\xF3mo lo escriba), pres\xE9ntale de inmediato las categor\xEDas anteriores con sus rangos de precios reales y preg\xFAntale cu\xE1l categor\xEDa desea ver completa.
