@@ -8065,12 +8065,15 @@ Informa cordialmente al cliente que en este momento no tenemos unidades disponib
       // Also include matching web-published models (todolapto.com.do) that may reside in another location or be published on the website
       if (webPublishedProducts.length > 0) {
         const existingIds = new Set(filtered.map(p => p.id));
+        let webAdded = 0;
         for (const wp of webPublishedProducts) {
           if (existingIds.has(wp.id)) continue;
           if (wp.category !== 'laptop') continue;
           if (specFilters.every(sf => sf.matcher(wp))) {
             filtered.push(wp);
             existingIds.add(wp.id);
+            webAdded++;
+            if (filtered.length >= 25 && webAdded >= 12) break;
           }
         }
       }
@@ -13354,6 +13357,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       targetCustomerMsg.type !== 'image' &&
       targetCustomerMsg.type !== 'video' &&
       (Boolean(genericFamily) ||
+        detectRequestedSpecs(baseCustomerText).length > 0 ||
         /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
           normalizedForIntent
         ));

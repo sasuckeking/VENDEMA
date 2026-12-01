@@ -8594,12 +8594,15 @@ Informa cordialmente al cliente que en este momento no tenemos unidades disponib
       }
       if (webPublishedProducts.length > 0) {
         const existingIds = new Set(filtered.map((p) => p.id));
+        let webAdded = 0;
         for (const wp of webPublishedProducts) {
           if (existingIds.has(wp.id)) continue;
           if (wp.category !== "laptop") continue;
           if (specFilters.every((sf) => sf.matcher(wp))) {
             filtered.push(wp);
             existingIds.add(wp.id);
+            webAdded++;
+            if (filtered.length >= 25 && webAdded >= 12) break;
           }
         }
       }
@@ -13059,7 +13062,7 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
     const isUseCaseRecommendationQuery = /\b(oficina|diseno|arquitectura|ingenier|programacion|gaming|juego|juegos|universidad|estudio|estudiantes|trabajo|contabilidad|algunos de los modelos|me funcionen|para mi|recomend|cual me recomiendas|cual es mejor|presupuesto|economica|barata|baratas)\b/i.test(
       normalizedForIntent
     );
-    const isGenericCategoryInquiry = !storeAnswer && !hasQuote && !isStatusReply && !isRepairOrPickupQuery && !isQuotationOrBuyQuery && !isUseCaseRecommendationQuery && !directSelectionOrDiscount && !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) && !isDiscountInquiry(baseCustomerText) && !isPositionalOrNumberSelection(baseCustomerText) && !hasSpecificModelCodeInText(baseCustomerText) && (targetCustomerMsg.type !== "audio" || Boolean(targetCustomerMsg.transcription)) && targetCustomerMsg.type !== "image" && targetCustomerMsg.type !== "video" && (Boolean(genericFamily) || /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
+    const isGenericCategoryInquiry = !storeAnswer && !hasQuote && !isStatusReply && !isRepairOrPickupQuery && !isQuotationOrBuyQuery && !isUseCaseRecommendationQuery && !directSelectionOrDiscount && !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) && !isDiscountInquiry(baseCustomerText) && !isPositionalOrNumberSelection(baseCustomerText) && !hasSpecificModelCodeInText(baseCustomerText) && (targetCustomerMsg.type !== "audio" || Boolean(targetCustomerMsg.transcription)) && targetCustomerMsg.type !== "image" && targetCustomerMsg.type !== "video" && (Boolean(genericFamily) || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
       normalizedForIntent
     ));
     const isGeneralOfferQuery = isGeneralStoreOfferOrCategoriesQuery(baseCustomerText);
