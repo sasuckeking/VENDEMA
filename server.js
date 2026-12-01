@@ -6190,7 +6190,9 @@ async function syncEvolutionChats(forceWide = false) {
                 lastMessagePreview: chatPreview,
                 lastMessageType: chatType,
                 lastTimestamp: chatTimestamp,
-                stage: odooMatch ? "Cliente Registrado" : "Explorando",
+                intentStatus: "explorando",
+                detectedProducts: [],
+                zone: "santo_domingo",
                 messagesLoaded: false,
                 messages: parsedLastMsg ? [parsedLastMsg] : []
               };
@@ -6295,7 +6297,9 @@ async function syncEvolutionChats(forceWide = false) {
                   lastMessagePreview: chatMsg.content,
                   lastMessageType: chatMsg.type,
                   lastTimestamp: chatMsg.timestamp,
-                  stage: odooMatch ? "Cliente Registrado" : "Explorando",
+                  intentStatus: "explorando",
+                  detectedProducts: [],
+                  zone: "santo_domingo",
                   messagesLoaded: true,
                   messages: [chatMsg]
                 };

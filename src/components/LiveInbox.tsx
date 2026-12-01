@@ -862,7 +862,7 @@ export const LiveInbox: React.FC<LiveInboxProps> = ({
                   <span className="text-lime-400 font-medium">WhatsApp en Vivo</span>
                   <span>·</span>
                   <span className="capitalize">
-                    {activeConversation.intentStatus.replace('_', ' ')}
+                    {(activeConversation.intentStatus || 'explorando').replace(/_/g, ' ')}
                   </span>
                   <span>·</span>
                   <span className="font-mono text-[11px] text-slate-400">
