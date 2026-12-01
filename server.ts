@@ -11746,7 +11746,7 @@ function isGeneralStoreOfferOrCategoriesQuery(raw: string): boolean {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
-  return /\b(cuales\s+productos|que\s+productos|productos\s+tienes|productos\s+tienen|ofreceme\s+tus\s+productos|ofreceme\s+tus\s+servicios|tus\s+productos|tus\s+servicios|sus\s+productos|sus\s+servicios|muestr[ae]\w*\s+(?:tus|sus|los)?\s*(?:productos|servicios)|ver\s+(?:tus|sus|los)?\s*(?:productos|servicios)|que\s+servicios|servicios\s+tienes|servicios\s+ofrecen|que\s+venden|que\s+ofrecen|que\s+articulos|que\s+tienen\s+en\s+venta)\b/i.test(
+  return /\b(cuales\s+productos|que\s+productos|productos\s+tienes|productos\s+tienen|ofreceme\s+tus\s+productos|ofreceme\s+tus\s+servicios|tus\s+productos|tus\s+servicios|sus\s+productos|sus\s+servicios|muestr[ae]\w*\s+(?:tus|sus|los)?\s*(?:productos|servicios)|ver\s+(?:tus|sus|los)?\s*(?:productos|servicios)|que\s+servicios|servicios\s+tienes|servicios\s+ofrecen|que\s+venden|que\s+ofrecen|que\s+articulos|que\s+tienen\s+en\s+venta|[qk]\s+(?:tu\s+)?(?:vende[ns]?|ofrece[ns]?|tiene[ns]?)|lo\s+[qk]\s+(?:vende[ns]?|ofrece[ns]?|tiene[ns]?))\b/i.test(
     norm
   );
 }
@@ -11993,17 +11993,29 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
 - Ignora temas de reparación anteriores si el cliente ahora está pidiendo o confirmando la compra/cotización de un producto.
 - Si ya tienes el producto, teléfono verificado (${detectedPhone}) y modalidad/dirección, incluye al inicio de tu respuesta el bloque <crm_tools> con odoo_buscar_cliente, odoo_crear_cliente, odoo_crear_cotizacion, registrar_pedido y notificar_equipo, e incluye en tu mensaje "🧾 Ref. de pedido: #[ID de cotización]".`
     : '';
+  const laptopsSorted = [...inStock.filter(p => p.category === 'laptop')].sort((a, b) => a.list_price - b.list_price);
+  const minLaptop = laptopsSorted[0]?.list_price || 4000;
+  const maxLaptop = laptopsSorted[laptopsSorted.length - 1]?.list_price || 24500;
+  const printersSorted = [...inStock.filter(p => p.category === 'impresora' && !isCableOrWiringItem(p.name, p.odooCategory))].sort((a, b) => a.list_price - b.list_price);
+  const minPrinter = printersSorted[0]?.list_price || 2500;
+  const monitorsSorted = [...inStock.filter(p => p.category === 'monitor' && !isCableOrWiringItem(p.name, p.odooCategory) && p.list_price >= 1500)].sort((a, b) => a.list_price - b.list_price);
+  const minMonitor = monitorsSorted[0]?.list_price || 2000;
+
   const compactOverview = isRepairQuery
     ? `🔧 [MODO SERVICIO TÉCNICO / REPARACIÓN ACTIVO]:
 - El cliente está consultando por un equipo en reparación o servicio técnico ("${latestQuery.slice(0, 120)}").
 - ESTÁ TERMINANTEMENTE PROHIBIDO mostrar catálogos o precios de laptops en venta.
 - Aplica exclusivamente la SECCIÓN 20 del Prompt Principal (Escalamiento a Técnico 18492588738).`
-    : `RESUMEN EJECUTIVO DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock físico en Av. Charles de Gaulle #133):
-- Laptops y Portátiles en stock: ${laptopCount} modelos (Dell, Lenovo ThinkPad, HP, Asus, Acer, Chromebooks desde RD$4,000 hasta ejecutivas y gaming).
-- Monitores: ${monitorCount} modelos disponibles.
-- Impresoras: ${printerCount} modelos disponibles.
-- Accesorios y Repuestos: Discos SSD, memorias RAM, cargadores originales, baterías, mochilas, teclados y mouse en stock.
-👉 NOTA: El mensaje actual del cliente no especificó un modelo o categoría concreta. Responde de forma breve (1 a 2 líneas), cálida y natural preguntando qué equipo o modelo específico está buscando.`;
+    : `RESUMEN EJECUTIVO DE INVENTARIO ODOO Y SERVICIOS EN TIEMPO REAL (${inStockCount} productos activos en stock físico en Av. Charles de Gaulle #133):
+- 💻 Laptops y Chromebooks (${laptopCount} modelos): desde RD$${minLaptop.toLocaleString()} hasta RD$${maxLaptop.toLocaleString()} (Dell Latitude, Lenovo ThinkPad, HP ProBook, Asus, Acer — Reacondicionadas Clase A con 6 meses de garantía y Nuevas con 1 año).
+- 🖨️ Impresoras (${printersSorted.length} modelos): desde RD$${minPrinter.toLocaleString()}.
+- 🖥️ Monitores (${monitorsSorted.length} modelos): desde RD$${minMonitor.toLocaleString()}.
+- ⌨️ Accesorios y Mejoras: Discos SSD, memorias RAM, cargadores originales, baterías, mochilas, teclados y mouse en stock.
+- 🔧 Servicio Técnico / Taller: Diagnóstico, reparación y mantenimiento de laptops y PCs en Av. Charles de Gaulle #133.
+👉 INSTRUCCIÓN DE COMPRENSIÓN NATURAL (CERO RESPUESTAS ROBÓTICAS):
+1. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intención real usando el historial completo.
+2. Si pregunta qué vendemos, qué ofrecemos, qué servicios tenemos o pide ver opciones en general (sin importar cómo lo escriba), preséntale de inmediato las categorías anteriores con sus rangos de precios reales y pregúntale cuál categoría desea ver completa.
+3. Si escribió una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cuéntame qué equipo o servicio necesitas"; pídele amablemente aclarar qué quiso decir mientras le recuerdas brevemente nuestras categorías (Laptops, Impresoras, Monitores o Reparación).`;
 
   const inventoryContext = (relevantHighlight
     ? `RESUMEN DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock vendible):\n${relevantHighlight}`

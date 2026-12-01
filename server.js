@@ -11827,7 +11827,7 @@ function resolveQuotedMessageDirectReply(conv, targetCustomerMsg) {
 function isGeneralStoreOfferOrCategoriesQuery(raw) {
   if (!raw) return false;
   const norm = raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  return /\b(cuales\s+productos|que\s+productos|productos\s+tienes|productos\s+tienen|ofreceme\s+tus\s+productos|ofreceme\s+tus\s+servicios|tus\s+productos|tus\s+servicios|sus\s+productos|sus\s+servicios|muestr[ae]\w*\s+(?:tus|sus|los)?\s*(?:productos|servicios)|ver\s+(?:tus|sus|los)?\s*(?:productos|servicios)|que\s+servicios|servicios\s+tienes|servicios\s+ofrecen|que\s+venden|que\s+ofrecen|que\s+articulos|que\s+tienen\s+en\s+venta)\b/i.test(
+  return /\b(cuales\s+productos|que\s+productos|productos\s+tienes|productos\s+tienen|ofreceme\s+tus\s+productos|ofreceme\s+tus\s+servicios|tus\s+productos|tus\s+servicios|sus\s+productos|sus\s+servicios|muestr[ae]\w*\s+(?:tus|sus|los)?\s*(?:productos|servicios)|ver\s+(?:tus|sus|los)?\s*(?:productos|servicios)|que\s+servicios|servicios\s+tienes|servicios\s+ofrecen|que\s+venden|que\s+ofrecen|que\s+articulos|que\s+tienen\s+en\s+venta|[qk]\s+(?:tu\s+)?(?:vende[ns]?|ofrece[ns]?|tiene[ns]?)|lo\s+[qk]\s+(?:vende[ns]?|ofrece[ns]?|tiene[ns]?))\b/i.test(
     norm
   );
 }
@@ -11963,15 +11963,26 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
 - El mensaje ACTUAL del cliente ("${latestQuery.slice(0, 140)}") es una solicitud de COTIZACI\xD3N o CONFIRMACI\xD3N DE PEDIDO (Ruta B del Prompt Principal).
 - Ignora temas de reparaci\xF3n anteriores si el cliente ahora est\xE1 pidiendo o confirmando la compra/cotizaci\xF3n de un producto.
 - Si ya tienes el producto, tel\xE9fono verificado (${detectedPhone}) y modalidad/direcci\xF3n, incluye al inicio de tu respuesta el bloque <crm_tools> con odoo_buscar_cliente, odoo_crear_cliente, odoo_crear_cotizacion, registrar_pedido y notificar_equipo, e incluye en tu mensaje "\u{1F9FE} Ref. de pedido: #[ID de cotizaci\xF3n]".` : "";
+  const laptopsSorted = [...inStock.filter((p) => p.category === "laptop")].sort((a, b) => a.list_price - b.list_price);
+  const minLaptop = laptopsSorted[0]?.list_price || 4e3;
+  const maxLaptop = laptopsSorted[laptopsSorted.length - 1]?.list_price || 24500;
+  const printersSorted = [...inStock.filter((p) => p.category === "impresora" && !isCableOrWiringItem(p.name, p.odooCategory))].sort((a, b) => a.list_price - b.list_price);
+  const minPrinter = printersSorted[0]?.list_price || 2500;
+  const monitorsSorted = [...inStock.filter((p) => p.category === "monitor" && !isCableOrWiringItem(p.name, p.odooCategory) && p.list_price >= 1500)].sort((a, b) => a.list_price - b.list_price);
+  const minMonitor = monitorsSorted[0]?.list_price || 2e3;
   const compactOverview = isRepairQuery ? `\u{1F527} [MODO SERVICIO T\xC9CNICO / REPARACI\xD3N ACTIVO]:
 - El cliente est\xE1 consultando por un equipo en reparaci\xF3n o servicio t\xE9cnico ("${latestQuery.slice(0, 120)}").
 - EST\xC1 TERMINANTEMENTE PROHIBIDO mostrar cat\xE1logos o precios de laptops en venta.
-- Aplica exclusivamente la SECCI\xD3N 20 del Prompt Principal (Escalamiento a T\xE9cnico 18492588738).` : `RESUMEN EJECUTIVO DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock f\xEDsico en Av. Charles de Gaulle #133):
-- Laptops y Port\xE1tiles en stock: ${laptopCount} modelos (Dell, Lenovo ThinkPad, HP, Asus, Acer, Chromebooks desde RD$4,000 hasta ejecutivas y gaming).
-- Monitores: ${monitorCount} modelos disponibles.
-- Impresoras: ${printerCount} modelos disponibles.
-- Accesorios y Repuestos: Discos SSD, memorias RAM, cargadores originales, bater\xEDas, mochilas, teclados y mouse en stock.
-\u{1F449} NOTA: El mensaje actual del cliente no especific\xF3 un modelo o categor\xEDa concreta. Responde de forma breve (1 a 2 l\xEDneas), c\xE1lida y natural preguntando qu\xE9 equipo o modelo espec\xEDfico est\xE1 buscando.`;
+- Aplica exclusivamente la SECCI\xD3N 20 del Prompt Principal (Escalamiento a T\xE9cnico 18492588738).` : `RESUMEN EJECUTIVO DE INVENTARIO ODOO Y SERVICIOS EN TIEMPO REAL (${inStockCount} productos activos en stock f\xEDsico en Av. Charles de Gaulle #133):
+- \u{1F4BB} Laptops y Chromebooks (${laptopCount} modelos): desde RD$${minLaptop.toLocaleString()} hasta RD$${maxLaptop.toLocaleString()} (Dell Latitude, Lenovo ThinkPad, HP ProBook, Asus, Acer \u2014 Reacondicionadas Clase A con 6 meses de garant\xEDa y Nuevas con 1 a\xF1o).
+- \u{1F5A8}\uFE0F Impresoras (${printersSorted.length} modelos): desde RD$${minPrinter.toLocaleString()}.
+- \u{1F5A5}\uFE0F Monitores (${monitorsSorted.length} modelos): desde RD$${minMonitor.toLocaleString()}.
+- \u2328\uFE0F Accesorios y Mejoras: Discos SSD, memorias RAM, cargadores originales, bater\xEDas, mochilas, teclados y mouse en stock.
+- \u{1F527} Servicio T\xE9cnico / Taller: Diagn\xF3stico, reparaci\xF3n y mantenimiento de laptops y PCs en Av. Charles de Gaulle #133.
+\u{1F449} INSTRUCCI\xD3N DE COMPRENSI\xD3N NATURAL (CERO RESPUESTAS ROB\xD3TICAS):
+1. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intenci\xF3n real usando el historial completo.
+2. Si pregunta qu\xE9 vendemos, qu\xE9 ofrecemos, qu\xE9 servicios tenemos o pide ver opciones en general (sin importar c\xF3mo lo escriba), pres\xE9ntale de inmediato las categor\xEDas anteriores con sus rangos de precios reales y preg\xFAntale cu\xE1l categor\xEDa desea ver completa.
+3. Si escribi\xF3 una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cu\xE9ntame qu\xE9 equipo o servicio necesitas"; p\xEDdele amablemente aclarar qu\xE9 quiso decir mientras le recuerdas brevemente nuestras categor\xEDas (Laptops, Impresoras, Monitores o Reparaci\xF3n).`;
   const inventoryContext = (relevantHighlight ? `RESUMEN DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock vendible):
 ${relevantHighlight}` : compactOverview) + quotationDirective;
   const learnedContext = getLearnedInsightsPromptContext();
