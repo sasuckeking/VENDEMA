@@ -12347,7 +12347,8 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
 - ⌨️ Accesorios y Mejoras: Discos SSD, memorias RAM, cargadores originales, baterías, mochilas, teclados y mouse en stock.
 - 🔧 Servicio Técnico / Taller (Somos Todo Lapto — Venta y reparación de todo tipo de laptops en Av. Charles de Gaulle #133): Mantenimiento, Actualizaciones (RAM/SSD), Pantallas, Bisagras y Todo tipo de fallos.
 👉 REGLAS DE VENTAS, AMPLIACIONES Y CIERRE CONSULTIVO:
-1. **OBJETIVO PRINCIPAL — CERRAR VENTAS:** Pregunta siempre para qué uso necesita el equipo (oficina, universidad, diseño, programación, juegos) para recomendarle la configuración ideal. Si no le convence un modelo por precio o características, ofrécele **1 o 2 alternativas reales del catálogo** explicando qué ventaja tiene cada una para su caso de uso, buscando concretar el pedido (envío el mismo día y garantía de devolución de 30 días).
+1. **DECISIÓN INTELIGENTE (PREGUNTA VS CATÁLOGO):** Antes de enviar listas de productos o bloques de catálogo, evalúa siempre si el cliente está haciendo una **pregunta de asesoría/comparación** (ej. *"¿Qué diferencia hay entre un i5 y un i7?"*, *"¿Cuál me conviene?"*, *"¿Para qué sirve?"*) o pidiendo **ver productos disponibles**. Si es una pregunta, **respóndela directamente** explicando con claridad antes de enviar catálogos.
+2. **OBJETIVO PRINCIPAL — CERRAR VENTAS:** Pregunta siempre para qué uso necesita el equipo (oficina, universidad, diseño, programación, juegos) para recomendarle la configuración ideal. Si no le convence un modelo por precio o características, ofrécele **1 o 2 alternativas reales del catálogo** explicando qué ventaja tiene cada una para su caso de uso, buscando concretar el pedido (envío el mismo día y garantía de devolución de 30 días).
 2. **AMPLIACIONES DE RAM / SSD Y VARIANTE "AGOTADO" EN WEB:** Los equipos en \`todolapto.com.do\` se publican con base de **8 GB** o **16 GB RAM** y permiten ampliación física a **16 GB o 32 GB RAM** y mayor SSD instalada por nuestro técnico pagando solo la diferencia. Si un cliente pide **16 GB o 32 GB** o dice que una variante sale **"Agotado"** en la web, **NUNCA des la venta por perdida**: confírmale que **sí tenemos el equipo base** y que le instalamos la ampliación que necesite.
 3. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intención real usando el historial completo.
 4. Si pregunta qué vendemos, qué ofrecemos, qué servicios tenemos o pide ver opciones en general (sin importar cómo lo escriba), preséntale de inmediato las categorías anteriores con sus rangos de precios reales y pregúntale cuál categoría desea ver completa.
@@ -12860,6 +12861,11 @@ function enforceRealInventoryOnAiReply(
   const storeFallback = resolveDirectStoreQuestion(userText);
   if (storeFallback) {
     return storeFallback;
+  }
+  if (isAdvisoryOrComparisonQuestion(userText)) {
+    return candidateReply
+      .replace(/https?:\/\/(?:www\.)?todolapto\.com\.do\/shop\/[^\s)\]]+/gi, '')
+      .trim() || `Con mucho gusto te explico. ¿Podrías indicarme para qué uso necesitas el equipo (oficina, estudios, diseño o programación) para recomendarte la mejor opción? 😊`;
   }
   if (fallbackCatalogBlock && fallbackCatalogBlock.trim()) {
     return fallbackCatalogBlock.trim();

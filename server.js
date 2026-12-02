@@ -12278,7 +12278,8 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
 - \u2328\uFE0F Accesorios y Mejoras: Discos SSD, memorias RAM, cargadores originales, bater\xEDas, mochilas, teclados y mouse en stock.
 - \u{1F527} Servicio T\xE9cnico / Taller (Somos Todo Lapto \u2014 Venta y reparaci\xF3n de todo tipo de laptops en Av. Charles de Gaulle #133): Mantenimiento, Actualizaciones (RAM/SSD), Pantallas, Bisagras y Todo tipo de fallos.
 \u{1F449} REGLAS DE VENTAS, AMPLIACIONES Y CIERRE CONSULTIVO:
-1. **OBJETIVO PRINCIPAL \u2014 CERRAR VENTAS:** Pregunta siempre para qu\xE9 uso necesita el equipo (oficina, universidad, dise\xF1o, programaci\xF3n, juegos) para recomendarle la configuraci\xF3n ideal. Si no le convence un modelo por precio o caracter\xEDsticas, ofr\xE9cele **1 o 2 alternativas reales del cat\xE1logo** explicando qu\xE9 ventaja tiene cada una para su caso de uso, buscando concretar el pedido (env\xEDo el mismo d\xEDa y garant\xEDa de devoluci\xF3n de 30 d\xEDas).
+1. **DECISI\xD3N INTELIGENTE (PREGUNTA VS CAT\xC1LOGO):** Antes de enviar listas de productos o bloques de cat\xE1logo, eval\xFAa siempre si el cliente est\xE1 haciendo una **pregunta de asesor\xEDa/comparaci\xF3n** (ej. *"\xBFQu\xE9 diferencia hay entre un i5 y un i7?"*, *"\xBFCu\xE1l me conviene?"*, *"\xBFPara qu\xE9 sirve?"*) o pidiendo **ver productos disponibles**. Si es una pregunta, **resp\xF3ndela directamente** explicando con claridad antes de enviar cat\xE1logos.
+2. **OBJETIVO PRINCIPAL \u2014 CERRAR VENTAS:** Pregunta siempre para qu\xE9 uso necesita el equipo (oficina, universidad, dise\xF1o, programaci\xF3n, juegos) para recomendarle la configuraci\xF3n ideal. Si no le convence un modelo por precio o caracter\xEDsticas, ofr\xE9cele **1 o 2 alternativas reales del cat\xE1logo** explicando qu\xE9 ventaja tiene cada una para su caso de uso, buscando concretar el pedido (env\xEDo el mismo d\xEDa y garant\xEDa de devoluci\xF3n de 30 d\xEDas).
 2. **AMPLIACIONES DE RAM / SSD Y VARIANTE "AGOTADO" EN WEB:** Los equipos en \`todolapto.com.do\` se publican con base de **8 GB** o **16 GB RAM** y permiten ampliaci\xF3n f\xEDsica a **16 GB o 32 GB RAM** y mayor SSD instalada por nuestro t\xE9cnico pagando solo la diferencia. Si un cliente pide **16 GB o 32 GB** o dice que una variante sale **"Agotado"** en la web, **NUNCA des la venta por perdida**: conf\xEDrmale que **s\xED tenemos el equipo base** y que le instalamos la ampliaci\xF3n que necesite.
 3. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intenci\xF3n real usando el historial completo.
 4. Si pregunta qu\xE9 vendemos, qu\xE9 ofrecemos, qu\xE9 servicios tenemos o pide ver opciones en general (sin importar c\xF3mo lo escriba), pres\xE9ntale de inmediato las categor\xEDas anteriores con sus rangos de precios reales y preg\xFAntale cu\xE1l categor\xEDa desea ver completa.
@@ -12685,6 +12686,9 @@ function enforceRealInventoryOnAiReply(candidateReply, userText, fallbackCatalog
   const storeFallback = resolveDirectStoreQuestion(userText);
   if (storeFallback) {
     return storeFallback;
+  }
+  if (isAdvisoryOrComparisonQuestion(userText)) {
+    return candidateReply.replace(/https?:\/\/(?:www\.)?todolapto\.com\.do\/shop\/[^\s)\]]+/gi, "").trim() || `Con mucho gusto te explico. \xBFPodr\xEDas indicarme para qu\xE9 uso necesitas el equipo (oficina, estudios, dise\xF1o o programaci\xF3n) para recomendarte la mejor opci\xF3n? \u{1F60A}`;
   }
   if (fallbackCatalogBlock && fallbackCatalogBlock.trim()) {
     return fallbackCatalogBlock.trim();
