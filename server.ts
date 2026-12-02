@@ -8079,9 +8079,10 @@ function getRelevantProductsHighlight(
         .map((p, idx) => formatWhatsAppProductBlock(p, idx))
         .join('\n\n');
       sections.push(
-        `=== ⚠️ SIN STOCK EN MARCA ${brandFilter.label.toUpperCase()} PARA ${genericFamily.label.toUpperCase()} — OFRECER ALTERNATIVAS REALES ===
+        `=== ⚠️ SIN STOCK EN MARCA ${brandFilter.label.toUpperCase()} PARA ${genericFamily.label.toUpperCase()} — OFRECER ALTERNATIVAS REALES Y TÉCNICO POR ENCARGO ===
 1. Informa con total honestidad que por el momento NO tenemos ${genericFamily.label} marca ${brandFilter.label} disponibles en stock.
-2. Inmediatamente ofrece como alternativas reales estas opciones de ${genericFamily.label} que SÍ tenemos disponibles en stock hoy (con su precio, stock y enlace real):
+2. Pregúntale amablemente si desea indicarnos las **especificaciones exactas** que busca y si quiere que **le contacte con un técnico para verificar si se lo conseguimos** por encargo.
+3. Además, ofrécele como alternativas reales estas opciones de ${genericFamily.label} que SÍ tenemos disponibles en stock hoy (con su precio, stock y enlace real):
 
 ${altListFormatted}`
       );
@@ -8125,7 +8126,8 @@ ${itemsListFormatted}${catalogFooter}
     } else {
       sections.push(
         `=== ⚠️ SIN STOCK ACTUAL PARA ${genericFamily.label.toUpperCase()}${brandFilter ? ` (${brandFilter.label})` : ''} ===
-Informa cordialmente al cliente que en este momento no tenemos unidades disponibles de ${genericFamily.label}${brandFilter ? ` marca ${brandFilter.label}` : ''} en stock físico, y ofrécele alternativas o verificar próxima llegada.`
+1. Informa cordialmente al cliente que en este momento no tenemos unidades disponibles de ${genericFamily.label}${brandFilter ? ` marca ${brandFilter.label}` : ''} en stock físico.
+2. Pregúntale si desea indicarnos las **especificaciones exactas** que busca y si quiere que **le contacte con un técnico** para verificar si se lo conseguimos por encargo, y ofrécele alternativas reales disponibles en tienda.`
       );
     }
   } else if (!isSingleModelOrSelection && (brandFilter || budgetFilter || useCaseFilter || wantsOnlyNew || specFilters.length > 0)) {
@@ -8207,7 +8209,8 @@ ${readyFilteredList}
     } else {
       sections.push(
         `=== ⚠️ SIN COINCIDENCIAS EXACTAS PARA EL FILTRO (${activeFilterLabels.join(' + ')}) ===
-Informa cordialmente al cliente que en este momento no tenemos un modelo exacto con esa combinación en stock, y muéstrale las opciones más cercanas disponibles en nuestro inventario real.`
+1. Informa cordialmente al cliente que en este momento no tenemos un modelo exacto con esa combinación (${activeFilterLabels.join(' + ')}) en stock físico.
+2. Pregúntale si desea indicarnos las **especificaciones exactas** que busca y si quiere que **le contacte con un técnico** para verificar si se lo conseguimos, y muéstrale las opciones más cercanas disponibles en nuestro inventario real.`
       );
     }
   }
@@ -11748,6 +11751,39 @@ function resolveHumanOrTechnicianEscalation(
               .replace(/[\u0300-\u036f]/g, '')
           )
       );
+
+  const lastAssistantMsg = [...(conv?.messages || [])]
+    .reverse()
+    .find(m => m.sender !== 'customer' && (m.content || '').trim().length > 0);
+  const lastAssistantNorm = (lastAssistantMsg?.content || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const assistantOfferedTechSourcingOrUpgrade = /\b(contacte\s+con\s+un\s+tecnico|contacto\s+con\s+un\s+tecnico|verificar\s+si\s+(?:te\s+lo|se\s+lo)\s+conseguimos|te\s+pongo\s+en\s+contacto\s+con\s+un\s+tecnico|comunico\s+con\s+un\s+tecnico|ampliarla\s+con\s+un\s+tecnico)\b/i.test(
+    lastAssistantNorm
+  );
+  const customerConfirmedTechSourcing =
+    assistantOfferedTechSourcingOrUpgrade &&
+    (/\b(si|claro|dale|ok|okay|por\s*favor|xfa|hazlo|contacta|contactame|envia|manda|quiero|perfecto|esta\s*bien|con\s*el\s*tecnico)\b/i.test(
+      norm
+    ) ||
+      (/\b(gb|tb|i3|i5|i7|ryzen|ram|ssd|pulgadas|samsung|apple|macbook|pantalla)\b/i.test(norm) && norm.length >= 6));
+
+  if (customerConfirmedTechSourcing) {
+    const alertText =
+      `🔔 *🛒 SOLICITUD DE EQUIPO / ENCARGO / AMPLIACIÓN — TÉCNICO REQUERIDO*\n\n` +
+      `👤 Cliente: ${conv?.customerName || 'WhatsApp'}\n` +
+      `📱 Teléfono: ${stdPhone}\n` +
+      `💬 Confirmación / Especificaciones del cliente: "${baseCustomerText}"\n` +
+      `📋 Historial reciente (producto y especificaciones solicitadas):\n${recentTranscript}\n\n` +
+      `👉 *Acción:* El cliente confirmó que desea que verifiques si se le consigue el equipo o ampliación con estas especificaciones. Por favor respóndele directamente.`;
+
+    const reply =
+      `🔧 *¡Perfecto${namePart}!*\n\n` +
+      `Ya le envié tu solicitud junto con las especificaciones a nuestro *técnico especialista* para que verifique de inmediato si te lo conseguimos y te responda por esta misma vía con todos los detalles. ¡Gracias por contactar a *Todo Lapto*! 😊`;
+
+    return { reply, technicianAlertText: alertText, pauseAi: false };
+  }
 
   if (asksForHumanOrTechnician) {
     const alertText =
