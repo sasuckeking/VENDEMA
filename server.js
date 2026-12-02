@@ -11952,10 +11952,30 @@ Ya le pas\xE9 tu consulta a uno de nuestros *asesores de ventas* \u{1F468}\u200D
 \u{1F517} https://todolapto.com.do${p.website_url}` : "";
     const rdNow = getDominicanTimeContext(getEffectiveCurrentDate(), appConfig.holidayOverrides || []);
     const storeLine = rdNow.isOpen ? `\u{1F4CD} La tenemos disponible ahora mismo en nuestra tienda f\xEDsica de la *Av. Charles de Gaulle No. 133* (abiertos hasta las 6:00 PM) o con env\xEDo a domicilio con pago contra entrega en Santo Domingo \u{1F69A}.` : `\u{1F4CD} La tenemos disponible en nuestra tienda f\xEDsica de la *Av. Charles de Gaulle No. 133* (abrimos ${rdNow.nextOpeningStr}) y contamos con env\xEDo a domicilio con pago contra entrega en Santo Domingo \u{1F69A}.`;
-    const upgradeNote = /\b(agotad[oa]|16\s*gb|32\s*gb|ampliar|ampliaci[oó]n|subir\s*(?:a|la)\s*ram|m[aá]s\s*ram|m[aá]s\s*disco)\b/i.test(cleanUserText) ? `
+    const actualSpecsText = (p.specsSummary || p.description_sale || "").trim();
+    const productHaystack = `${p.name} ${actualSpecsText}`.toLowerCase();
+    const requestedCapacityMatches = Array.from(
+      cleanUserText.matchAll(/\b(8|16|32|128|256|512)\s*gb\b|\b(1|2)\s*tb\b/gi)
+    );
+    const missingSpecs = [];
+    for (const m of requestedCapacityMatches) {
+      const capToken = m[0].replace(/\s+/g, "").toLowerCase();
+      const capNum = (m[1] || m[2] || "").toLowerCase();
+      const capUnit = m[2] ? "tb" : "gb";
+      const hasCap = new RegExp(`\\b${capNum}\\s*${capUnit}\\b`, "i").test(productHaystack);
+      if (!hasCap && !missingSpecs.includes(capToken.toUpperCase())) {
+        missingSpecs.push(m[0].trim().toUpperCase());
+      }
+    }
+    const upgradeNote = missingSpecs.length === 0 && /\b(agotad[oa]|16\s*gb|32\s*gb|512\s*gb|1\s*tb|ampliar|ampliaci[oó]n|modificar|subir\s*(?:a|la)\s*ram|m[aá]s\s*(?:ram|disco|almacenamiento))\b/i.test(
+      cleanUserText
+    ) ? `
 
-\u{1F4A1} *Personalizaci\xF3n disponible:* Aunque en la web veas esa variante como *Agotado*, **s\xED tenemos el equipo base disponible** y nuestro equipo t\xE9cnico te instala la ampliaci\xF3n de memoria RAM (a 16 GB o 32 GB) o disco SSD que necesites pagando \xFAnicamente la diferencia indicada en la p\xE1gina.` : "";
-    const reply = `\xA1Claro que s\xED${namePart}! \u{1F60A} Aqu\xED tienes los detalles de la *${p.name}*:
+\u{1F4A1} *Personalizaci\xF3n disponible:* Aunque en la web veas alguna variante como *Agotado*, **s\xED tenemos el equipo base disponible** y nuestro equipo t\xE9cnico te instala la ampliaci\xF3n de memoria RAM (a 16 GB o 32 GB) o disco SSD que necesites pagando \xFAnicamente la diferencia indicada en la p\xE1gina. Si quieres personalizarla, dime y te comunico con un t\xE9cnico.` : "";
+    const introLine = missingSpecs.length > 0 ? `\xA1Hola${namePart}! \u{1F60A} La *${p.name}* que tenemos disponible en stock viene con *${actualSpecsText || "la configuraci\xF3n publicada"}* (no trae ${missingSpecs.join(" / ")} de f\xE1brica), **pero s\xED se puede modificar y ampliar a ${missingSpecs.join(" / ")}** pagando la diferencia. Si te interesa ampliarla, dime y **te pongo en contacto con un t\xE9cnico** para coordinarlo de una vez. \u{1F527}
+
+Aqu\xED tienes sus detalles actuales:` : `\xA1Claro que s\xED${namePart}! \u{1F60A} Aqu\xED tienes los detalles de la *${p.name}*:`;
+    const reply = `${introLine}
 
 \u{1F4BB} *${p.name}*
 \u{1F4B0} *Precio:* *RD$${p.list_price.toLocaleString()}* | \u{1F4E6} *Stock:* ${p.virtual_available} unidad(es) disponible(s)
@@ -11963,7 +11983,7 @@ Ya le pas\xE9 tu consulta a uno de nuestros *asesores de ventas* \u{1F468}\u200D
 
 ${storeLine}
 
-\xBFDeseas que te la apartemos para pasar por la tienda o prefieres que coordinemos el env\xEDo a tu direcci\xF3n? \u{1F6D2}`;
+\xBFDeseas que te la apartemos as\xED, prefieres ampliarla con un t\xE9cnico o coordinamos el env\xEDo a tu direcci\xF3n? \u{1F6D2}`;
     return { reply };
   }
   return null;

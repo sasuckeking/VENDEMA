@@ -11858,11 +11858,36 @@ function resolveDirectProductSelectionOrDiscountReply(
       ? `📍 La tenemos disponible ahora mismo en nuestra tienda física de la *Av. Charles de Gaulle No. 133* (abiertos hasta las 6:00 PM) o con envío a domicilio con pago contra entrega en Santo Domingo 🚚.`
       : `📍 La tenemos disponible en nuestra tienda física de la *Av. Charles de Gaulle No. 133* (abrimos ${rdNow.nextOpeningStr}) y contamos con envío a domicilio con pago contra entrega en Santo Domingo 🚚.`;
 
-    const upgradeNote = /\b(agotad[oa]|16\s*gb|32\s*gb|ampliar|ampliaci[oó]n|subir\s*(?:a|la)\s*ram|m[aá]s\s*ram|m[aá]s\s*disco)\b/i.test(cleanUserText)
-      ? `\n\n💡 *Personalización disponible:* Aunque en la web veas esa variante como *Agotado*, **sí tenemos el equipo base disponible** y nuestro equipo técnico te instala la ampliación de memoria RAM (a 16 GB o 32 GB) o disco SSD que necesites pagando únicamente la diferencia indicada en la página.`
-      : '';
+    const actualSpecsText = (p.specsSummary || p.description_sale || '').trim();
+    const productHaystack = `${p.name} ${actualSpecsText}`.toLowerCase();
+    const requestedCapacityMatches = Array.from(
+      cleanUserText.matchAll(/\b(8|16|32|128|256|512)\s*gb\b|\b(1|2)\s*tb\b/gi)
+    );
+    const missingSpecs: string[] = [];
+    for (const m of requestedCapacityMatches) {
+      const capToken = m[0].replace(/\s+/g, '').toLowerCase();
+      const capNum = (m[1] || m[2] || '').toLowerCase();
+      const capUnit = m[2] ? 'tb' : 'gb';
+      const hasCap = new RegExp(`\\b${capNum}\\s*${capUnit}\\b`, 'i').test(productHaystack);
+      if (!hasCap && !missingSpecs.includes(capToken.toUpperCase())) {
+        missingSpecs.push(m[0].trim().toUpperCase());
+      }
+    }
 
-    const reply = `¡Claro que sí${namePart}! 😊 Aquí tienes los detalles de la *${p.name}*:\n\n💻 *${p.name}*\n💰 *Precio:* *RD$${p.list_price.toLocaleString()}* | 📦 *Stock:* ${p.virtual_available} unidad(es) disponible(s)\n🏷️ *Condición:* ${condBadge}${specsLine}${useLine}${urlLine}${upgradeNote}\n\n${storeLine}\n\n¿Deseas que te la apartemos para pasar por la tienda o prefieres que coordinemos el envío a tu dirección? 🛒`;
+    const upgradeNote =
+      missingSpecs.length === 0 &&
+      /\b(agotad[oa]|16\s*gb|32\s*gb|512\s*gb|1\s*tb|ampliar|ampliaci[oó]n|modificar|subir\s*(?:a|la)\s*ram|m[aá]s\s*(?:ram|disco|almacenamiento))\b/i.test(
+        cleanUserText
+      )
+        ? `\n\n💡 *Personalización disponible:* Aunque en la web veas alguna variante como *Agotado*, **sí tenemos el equipo base disponible** y nuestro equipo técnico te instala la ampliación de memoria RAM (a 16 GB o 32 GB) o disco SSD que necesites pagando únicamente la diferencia indicada en la página. Si quieres personalizarla, dime y te comunico con un técnico.`
+        : '';
+
+    const introLine =
+      missingSpecs.length > 0
+        ? `¡Hola${namePart}! 😊 La *${p.name}* que tenemos disponible en stock viene con *${actualSpecsText || 'la configuración publicada'}* (no trae ${missingSpecs.join(' / ')} de fábrica), **pero sí se puede modificar y ampliar a ${missingSpecs.join(' / ')}** pagando la diferencia. Si te interesa ampliarla, dime y **te pongo en contacto con un técnico** para coordinarlo de una vez. 🔧\n\nAquí tienes sus detalles actuales:`
+        : `¡Claro que sí${namePart}! 😊 Aquí tienes los detalles de la *${p.name}*:`;
+
+    const reply = `${introLine}\n\n💻 *${p.name}*\n💰 *Precio:* *RD$${p.list_price.toLocaleString()}* | 📦 *Stock:* ${p.virtual_available} unidad(es) disponible(s)\n🏷️ *Condición:* ${condBadge}${specsLine}${useLine}${urlLine}${upgradeNote}\n\n${storeLine}\n\n¿Deseas que te la apartemos así, prefieres ampliarla con un técnico o coordinamos el envío a tu dirección? 🛒`;
     return { reply };
   }
 
