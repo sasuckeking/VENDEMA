@@ -8171,6 +8171,12 @@ function detectRequestedBrandOrLine(text) {
       matcher: (p) => (p.brand || "").toLowerCase() === "apple" || /\bapple\b|\bmacbook\b|\bipad\b|\biphone\b/i.test(p.name)
     };
   }
+  if (/\bsamsung\b/i.test(s)) {
+    return {
+      label: "Marca Samsung",
+      matcher: (p) => (p.brand || "").toLowerCase() === "samsung" || /\bsamsung\b/i.test(p.name)
+    };
+  }
   if (/\bedu\s*gear\b/i.test(s)) {
     return {
       label: "EDU GEAR",
@@ -8350,11 +8356,11 @@ function detectGenericProductFamily(query) {
       matcher: (p) => /\b(ram|memoria\s*ram|ddr3|ddr4|ddr5|pc3|pc4)\b/i.test(`${p.name} ${p.odooCategory || ""}`)
     };
   }
-  if (/\b(tablet|tablets|ipad|ipads)\b/i.test(s)) {
+  if (/\b(tablet|tablets|ipad|ipads)\b/i.test(s) && !/\b(forro|cover|funda|estuche|soporte|cargador|cable|lapiz|mica|protector)\b/i.test(s)) {
     return {
       id: "tablet",
       label: "Tablets e iPads",
-      matcher: (p) => /tablet|ipad|galaxy tab|fire 8|tab 910|alcatel 1t/i.test(`${p.name} ${p.odooCategory || ""}`)
+      matcher: (p) => /tablet|ipad|galaxy tab|fire 8|tab 910|alcatel 1t/i.test(`${p.name} ${p.odooCategory || ""}`) && !/\b(forro|cover|funda|estuche|soporte|bracket|stand|lapiz|mica|cristal|protector|cargador|cable|bateria)\b/i.test(p.name)
     };
   }
   if (/\b(repetidor|repetidores|router|routers|antena\s*wifi|switch\s*de\s*red|access\s*point)\b/i.test(s)) {
@@ -8569,10 +8575,13 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
     if (!genericFamily.isCable) {
       familyProducts = familyProducts.filter((p) => !isCableOrWiringItem(p.name, p.odooCategory));
     }
+    let brandMissingInFamily = false;
     if (brandFilter) {
       const brandMatches = familyProducts.filter(brandFilter.matcher);
       if (brandMatches.length > 0) {
         familyProducts = brandMatches;
+      } else {
+        brandMissingInFamily = true;
       }
     }
     if (budgetFilter) {
@@ -8591,7 +8600,16 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
     }
     familyProducts.sort((a, b) => a.list_price - b.list_price);
     hasPrimaryFilterSection = true;
-    if (familyProducts.length > 0) {
+    if (familyProducts.length > 0 && brandMissingInFamily && brandFilter) {
+      const altListFormatted = familyProducts.slice(0, 10).map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
+      sections.push(
+        `=== \u26A0\uFE0F SIN STOCK EN MARCA ${brandFilter.label.toUpperCase()} PARA ${genericFamily.label.toUpperCase()} \u2014 OFRECER ALTERNATIVAS REALES ===
+1. Informa con total honestidad que por el momento NO tenemos ${genericFamily.label} marca ${brandFilter.label} disponibles en stock.
+2. Inmediatamente ofrece como alternativas reales estas opciones de ${genericFamily.label} que S\xCD tenemos disponibles en stock hoy (con su precio, stock y enlace real):
+
+${altListFormatted}`
+      );
+    } else if (familyProducts.length > 0) {
       const brandNote = brandFilter ? ` DE MARCA ${brandFilter.label.toUpperCase()}` : " (CAT\xC1LOGO COMPLETO MULTIMARCA EN STOCK)";
       const itemsListFormatted = familyProducts.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
       const catalogHeader = genericFamily.id === "laptop" ? `\u{1F5A5}\uFE0F *Cat\xE1logo completo de laptops \u2014 Todo Lapto*
