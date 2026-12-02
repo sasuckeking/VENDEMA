@@ -11467,19 +11467,30 @@ function resolveCatalogItemAndModelReference(
     'las', 'un', 'una', 'me', 'te', 'le', 'lo', 'se', 'es', 'al', 'del', 'por', 'sin', 'mas', 'muy', 'eso', 'esa'
   ]);
 
+  const asksExplicitlyForLaptop =
+    /\b(laptop|laptops|lapto|notebook)\b/i.test(combinedSearch) &&
+    !/\b(cargador|funda|mochila|bulto|bateria|teclado|pantalla|bracket|soporte|adaptador|cable)\b/i.test(combinedSearch);
+
   for (const p of inStock) {
+    if (asksExplicitlyForLaptop && p.category !== 'laptop') continue;
     const pLower = p.name.toLowerCase();
     const pTokens = pLower
       .replace(/[^\w0-9\s-]/g, ' ')
       .split(/\s+/)
-      .filter(t => (t.length >= 3 || (t.length >= 2 && /\d/.test(t))) && !ignoredTokens.has(t));
+      .filter(
+        t =>
+          (t.length >= 3 || (t.length >= 2 && /\d/.test(t))) &&
+          !/^\d{1,3}$/.test(t) &&
+          !/^\d+(?:gb|tb|mm|w|v|hz|ghz|mhz)$/i.test(t) &&
+          !ignoredTokens.has(t)
+      );
 
     let score = 0;
     let matchedDistinctCode = false;
     for (const tk of pTokens) {
       const escaped = tk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       if (new RegExp(`\\b${escaped}\\b`, 'i').test(combinedSearch)) {
-        const isAlphanumericModel = /\d/.test(tk) && !/^(?:\d+(?:gb|tb|mm|w|v)|i[3579])$/i.test(tk);
+        const isAlphanumericModel = /\d/.test(tk) && !/^(?:\d{1,3}|\d+(?:gb|tb|mm|w|v)|i[3579])$/i.test(tk);
         score += isAlphanumericModel ? 10 : 4;
         if (isAlphanumericModel) matchedDistinctCode = true;
       }
