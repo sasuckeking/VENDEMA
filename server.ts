@@ -7415,9 +7415,15 @@ function detectRequestedBrandOrLine(text: string): { label: string; matcher: (p:
       matcher: p => (p.brand || '').toLowerCase() === 'acer' || /\bacer\b|\bc771\b/i.test(p.name),
     };
   }
-  if (/\bapple\b|\bmacbook\b|\bmac\b/i.test(s)) {
+  if (/\bmacbook\b/i.test(s) || (/\bmac\b/i.test(s) && !/\b(cargador|cable|funda|adaptador)\b/i.test(s))) {
     return {
       label: 'Marca Apple / MacBook',
+      matcher: p => p.category === 'laptop' && /\b(macbook|apple)\b/i.test(p.name),
+    };
+  }
+  if (/\bapple\b/i.test(s)) {
+    return {
+      label: 'Marca Apple',
       matcher: p => (p.brand || '').toLowerCase() === 'apple' || /\bapple\b|\bmacbook\b|\bipad\b|\biphone\b/i.test(p.name),
     };
   }
@@ -7939,9 +7945,9 @@ function getRelevantProductsHighlight(
   if (recentConversationText) {
     const recentLines = recentConversationText.split('\n');
     for (const line of recentLines) {
-      if (!genericFamily) {
+      if (!genericFamily && !brandFilter && specFilters.length === 0) {
         const inheritedFamily = detectGenericProductFamily(line);
-        if (inheritedFamily && (isCatalogFollowUpRequest || brandFilter || budgetFilter || useCaseFilter || specFilters.length > 0)) {
+        if (inheritedFamily && (isCatalogFollowUpRequest || budgetFilter || useCaseFilter)) {
           genericFamily = inheritedFamily;
         }
       }
@@ -8118,7 +8124,7 @@ Informa cordialmente al cliente que en este momento no tenemos unidades disponib
     } else if (filtered.length === 0) {
       if (brandFilter) {
         filtered = laptopsInStock.filter(brandFilter.matcher);
-        if (filtered.length === 0) {
+        if (filtered.length === 0 && !/macbook/i.test(brandFilter.label)) {
           filtered = inStock.filter(brandFilter.matcher);
         }
       } else if (budgetFilter) {
