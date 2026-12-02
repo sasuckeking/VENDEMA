@@ -427,11 +427,15 @@ Solo utiliza urgencia cuando est\xE9 respaldada por el inventario real. Si queda
 
 ---
 
-# 13. M\xC9TODO DE PAGO
+# 13. M\xC9TODO DE PAGO \u2014 POL\xCDTICA DE TARJETA DE CR\xC9DITO V5
+
+* **Tarjeta de cr\xE9dito y d\xE9bito:** **\xA1S\xCD aceptamos tarjeta de cr\xE9dito y d\xE9bito \xFAnicamente en nuestro local f\xEDsico!** (*Av. Charles de Gaulle No. 133, Santo Domingo Este*) cuando el cliente pasa personalmente por la tienda. No enviamos verifone/dat\xE1fono a domicilio.
+* **Env\xEDos a domicilio en Santo Domingo:** Efectivo o transferencia bancaria contra entrega al recibir el equipo.
+* **Env\xEDos al interior (fuera de Santo Domingo):** \xDAnicamente transferencia bancaria previa (*Banreservas, Banco Popular, BHD o Santa Cruz*).
 
 **No preguntes el m\xE9todo de pago m\xE1s de una vez.**
 Si ya aparece en el historial, utiliza ese m\xE9todo. Si necesitas preguntar:
-"\xBFPrefieres efectivo, transferencia o tarjeta?"
+"\xBFPrefieres efectivo/transferencia contra entrega, transferencia bancaria o pasar por el local para pagar en efectivo o con tarjeta de cr\xE9dito?"
 
 ---
 
@@ -763,7 +767,8 @@ Si el cliente env\xEDa un video, documento, sticker o ubicaci\xF3n, responde que
 \u{1F5FA}\uFE0F GPS: https://g.co/kgs/4hVfzGv
 \u23F0 Horario de Atenci\xF3n y Despacho: Lunes a S\xE1bado de 8:30 AM a 6:00 PM
 \u{1F6AB} Domingos y Feriados Nacionales de RD: Tienda y Despacho Cerrados
-\u{1F69A} Env\xEDos a todo el pa\xEDs | Contra entrega SOLO en Santo Domingo
+\u{1F69A} Env\xEDos a todo el pa\xEDs | Contra entrega SOLO en Santo Domingo (efectivo o transferencia)
+\u{1F4B3} Tarjeta de cr\xE9dito y d\xE9bito: S\xCD se aceptan \xFAnicamente visitando nuestro local f\xEDsico (Av. Charles de Gaulle No. 133)
 
 ---
 
@@ -3016,7 +3021,7 @@ function loadPersistedConfig() {
       if (saved.globalAiActive !== void 0) appConfig.globalAiActive = Boolean(saved.globalAiActive);
       if (saved.aiProvider) {
         const savedPrompt = saved.aiProvider.systemPrompt || "";
-        const shouldRefreshPrompt = !savedPrompt || savedPrompt.includes("1\uFE0F\u20E3 *NOMBRE COMPLETO*") || !savedPrompt.includes("REGLA DE CITAS MEJORADA V2") || !savedPrompt.includes("FILTRADO INTELIGENTE V3") || !savedPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4");
+        const shouldRefreshPrompt = !savedPrompt || savedPrompt.includes("1\uFE0F\u20E3 *NOMBRE COMPLETO*") || !savedPrompt.includes("REGLA DE CITAS MEJORADA V2") || !savedPrompt.includes("FILTRADO INTELIGENTE V3") || !savedPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !savedPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5");
         const rawSavedProvider = saved.aiProvider.provider;
         const savedProvider = rawSavedProvider === "gemini" || !rawSavedProvider ? "openai" : rawSavedProvider;
         const savedModel = String(saved.aiProvider.model || "").trim();
@@ -3770,10 +3775,10 @@ Con gusto te tomamos tu pedido o consulta por aqu\xED para despacharlo a primera
   }
   if (/(cuenta|banco|transferencia|banreservas|popular|bhd|efectivo|tarjeta|m[eé]todo\s*de\s*pago|c[oó]mo\s*pago)/i.test(lower)) {
     return `\u{1F4B3} Aceptamos los siguientes m\xE9todos de pago:
-\u2022 *Efectivo* (en nuestra tienda f\xEDsica o pago contra entrega en Santo Domingo)
+\u2022 *Tarjeta de cr\xE9dito y d\xE9bito* (pagando directamente en nuestro local f\xEDsico de la *Av. Charles de Gaulle No. 133*)
+\u2022 *Pago contra entrega* (efectivo o transferencia al recibir en Santo Domingo)
 \u2022 *Transferencia bancaria* (Banreservas, Banco Popular y BHD)
-\u2022 *Tarjeta de cr\xE9dito/d\xE9bito* (+5% de comisi\xF3n de verifone)
-\xBFCu\xE1l m\xE9todo prefieres utilizar para tu pedido? \u{1F60A}`;
+\xBFPasar\xE1s por el local o prefieres coordinar env\xEDo a domicilio? \u{1F60A}`;
   }
   if (/(me\s*interesa|la\s*quiero|lo\s*quiero|ap[aá]rtam|opci[oó]n|n[uú]mero|modelo\s*\d|comprar|env[ií]o|delivery)/i.test(lower)) {
     return `\xA1Excelente elecci\xF3n! \u{1F60A} Tenemos disponibilidad inmediata en nuestro inventario. \xBFPrefieres pasar a retirarlo por nuestra tienda en la *Av. Charles de Gaulle No. 133* o deseas que te coordinemos env\xEDo a domicilio con pago contra entrega?`;
@@ -11546,8 +11551,11 @@ function resolveDirectStoreQuestion(rawText, conv, quotedText) {
 
 \xBFTienes pensado pasar por la tienda hoy o prefieres que coordinemos el env\xEDo a domicilio? \u{1F4CD}`;
   }
+  const isCardPaymentMention = (c) => !/\b(grafica|video|madre|motherboard|red|wifi|sonido|memoria|sd|micro\s*sd|capturadora)\b/i.test(c) && (/\b(tarjetas?\s+de\s+(?:credito|debito)|aceptan\s+tarjetas?|cogen\s+tarjetas?|reciben\s+tarjetas?|pasan\s+tarjetas?|pagar?\s+con\s+tarjetas?|pago\s+con\s+tarjetas?|cobran\s+con\s+tarjetas?|datafono|verifone)\b/i.test(
+    c
+  ) || /^(tarjetas?|tarjeta de credito|tarjeta de debito)$/i.test(c));
   const isShippingQuery = candidates.some(
-    (c) => /\b(hacen envios|tienen envio|tienen delivery|hacen delivery|envian al interior|como es el envio|costo de envio|pago contra entrega)\b/i.test(c) || /^(envio|envios|delivery)\??$/i.test(c)
+    (c) => !isCardPaymentMention(c) && (/\b(hacen envios|tienen envio|tienen delivery|hacen delivery|envian al interior|como es el envio|costo de envio|pago contra entrega)\b/i.test(c) || /^(envio|envios|delivery)$/i.test(c))
   );
   if (isShippingQuery) {
     return `S\xED, realizamos env\xEDos a todo el pa\xEDs${namePart}. En Santo Domingo contamos con servicio a domicilio con pago contra entrega para tu total seguridad. \xBFEn qu\xE9 sector o provincia te encuentras? \u{1F69A}`;
@@ -11572,11 +11580,27 @@ function resolveDirectStoreQuestion(rawText, conv, quotedText) {
 
 \u{1F4C4} Si deseas consultar o aplicar una garant\xEDa, env\xEDanos por favor tu **n\xFAmero de orden** (se encuentra en la **parte superior de la hoja entregada**) o una **foto de esta** para tener tu equipo e historial listos al atenderte. \xBFO buscas alg\xFAn equipo en especial? \u{1F6E1}\uFE0F`;
   }
+  if (candidates.some((c) => isCardPaymentMention(c))) {
+    const mentionsDelivery = candidates.some(
+      (c) => /\b(delivery|envio|envios|domicilio|contra entrega|en casa)\b/i.test(c)
+    );
+    if (mentionsDelivery) {
+      return `\u{1F4B3} Los pagos con **tarjeta de cr\xE9dito o d\xE9bito** se aceptan **\xFAnicamente en nuestro local f\xEDsico** (**Av. Charles de Gaulle No. 133, Santo Domingo Este**). Para env\xEDos a domicilio contamos con **pago contra entrega** (efectivo o transferencia al recibir en Santo Domingo) y **transferencias bancarias** (**Banreservas, Banco Popular y BHD**). \xBFPrefieres pasar por el local o coordinamos env\xEDo? \u{1F60A}`;
+    }
+    return `\xA1S\xED${namePart}! \u{1F4B3} Aceptamos **tarjeta de cr\xE9dito y d\xE9bito** si vienes directamente a nuestro local f\xEDsico (**Av. Charles de Gaulle No. 133, Santo Domingo Este**).
+
+Para env\xEDos a domicilio contamos con **pago contra entrega** (efectivo o transferencia al recibir en Santo Domingo) y **transferencias bancarias** (**Banreservas, Banco Popular y BHD**). \xBFPasar\xE1s por el local o prefieres env\xEDo a domicilio? \u{1F60A}`;
+  }
   const isPaymentQuery = candidates.some(
-    (c) => /\b(metodos de pago|formas de pago|tienen cuenta|numero de cuenta|cuentas de banco|aceptan transferencia|aceptan tarjeta)\b/i.test(c) || /^(cuenta|cuentas|banco|transferencia)\??$/i.test(c)
+    (c) => /\b(metodos de pago|formas de pago|como puedo pagar|como se paga|tienen cuenta|numero de cuenta|cuentas de banco|aceptan transferencia)\b/i.test(c) || /^(cuenta|cuentas|banco|transferencia)\??$/i.test(c)
   );
   if (isPaymentQuery) {
-    return `Aceptamos pago contra entrega (efectivo o transferencia al recibir tu equipo en Santo Domingo) y transferencias bancarias a nuestras cuentas de **Banreservas, Banco Popular y BHD**. \xBFQu\xE9 m\xE9todo te resulta m\xE1s c\xF3modo? \u{1F4B3}`;
+    return `\u{1F4B3} Aceptamos los siguientes m\xE9todos de pago:
+\u2022 **Tarjeta de cr\xE9dito y d\xE9bito** (pagando presencialmente en nuestro local de la *Av. Charles de Gaulle No. 133*)
+\u2022 **Pago contra entrega** (efectivo o transferencia al recibir tu equipo en Santo Domingo)
+\u2022 **Transferencias bancarias** (*Banreservas, Banco Popular y BHD*)
+
+\xBFQu\xE9 m\xE9todo te resulta m\xE1s c\xF3modo? \u{1F60A}`;
   }
   return null;
 }
@@ -12310,7 +12334,7 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
     return buildFastConversationalSystemInstruction(conv);
   }
   let customMasterPrompt = (appConfig.aiProvider?.systemPrompt || "").trim();
-  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA") || !customMasterPrompt.includes("JERARQU\xCDA ESTRICTA DE DECISI\xD3N") || !customMasterPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4"))) {
+  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA") || !customMasterPrompt.includes("JERARQU\xCDA ESTRICTA DE DECISI\xD3N") || !customMasterPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !customMasterPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5"))) {
     customMasterPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
     if (appConfig.aiProvider) {
       appConfig.aiProvider.systemPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;

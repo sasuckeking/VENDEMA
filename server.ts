@@ -592,7 +592,8 @@ function loadPersistedConfig() {
           savedPrompt.includes('1️⃣ *NOMBRE COMPLETO*') ||
           !savedPrompt.includes('REGLA DE CITAS MEJORADA V2') ||
           !savedPrompt.includes('FILTRADO INTELIGENTE V3') ||
-          !savedPrompt.includes('FLUJO DE ENCARGO CON TÉCNICO V4');
+          !savedPrompt.includes('FLUJO DE ENCARGO CON TÉCNICO V4') ||
+          !savedPrompt.includes('POLÍTICA DE TARJETA DE CRÉDITO V5');
         const rawSavedProvider = saved.aiProvider.provider;
         const savedProvider = (rawSavedProvider === 'gemini' || !rawSavedProvider ? 'openai' : rawSavedProvider) as AIProviderType;
         const savedModel = String(saved.aiProvider.model || '').trim();
@@ -1562,9 +1563,9 @@ function buildResilientSalesBotReply(
     }
   }
 
-  // 6. Payment / Bank Accounts
+  // 6. Payment / Bank Accounts / Credit Card
   if (/(cuenta|banco|transferencia|banreservas|popular|bhd|efectivo|tarjeta|m[eé]todo\s*de\s*pago|c[oó]mo\s*pago)/i.test(lower)) {
-    return `💳 Aceptamos los siguientes métodos de pago:\n• *Efectivo* (en nuestra tienda física o pago contra entrega en Santo Domingo)\n• *Transferencia bancaria* (Banreservas, Banco Popular y BHD)\n• *Tarjeta de crédito/débito* (+5% de comisión de verifone)\n¿Cuál método prefieres utilizar para tu pedido? 😊`;
+    return `💳 Aceptamos los siguientes métodos de pago:\n• *Tarjeta de crédito y débito* (pagando directamente en nuestro local físico de la *Av. Charles de Gaulle No. 133*)\n• *Pago contra entrega* (efectivo o transferencia al recibir en Santo Domingo)\n• *Transferencia bancaria* (Banreservas, Banco Popular y BHD)\n¿Pasarás por el local o prefieres coordinar envío a domicilio? 😊`;
   }
 
   // 7. Specific product selection / Purchase intent
@@ -11344,9 +11345,18 @@ function resolveDirectStoreQuestion(rawText: string, conv?: Conversation, quoted
   }
 
   // 3. Envíos / Delivery / Envíos al interior
-  const isShippingQuery = candidates.some(c =>
-    /\b(hacen envios|tienen envio|tienen delivery|hacen delivery|envian al interior|como es el envio|costo de envio|pago contra entrega)\b/i.test(c) ||
-    /^(envio|envios|delivery)\??$/i.test(c)
+  const isCardPaymentMention = (c: string) =>
+    !/\b(grafica|video|madre|motherboard|red|wifi|sonido|memoria|sd|micro\s*sd|capturadora)\b/i.test(c) &&
+    (/\b(tarjetas?\s+de\s+(?:credito|debito)|aceptan\s+tarjetas?|cogen\s+tarjetas?|reciben\s+tarjetas?|pasan\s+tarjetas?|pagar?\s+con\s+tarjetas?|pago\s+con\s+tarjetas?|cobran\s+con\s+tarjetas?|datafono|verifone)\b/i.test(
+      c
+    ) ||
+      /^(tarjetas?|tarjeta de credito|tarjeta de debito)$/i.test(c));
+
+  const isShippingQuery = candidates.some(
+    c =>
+      !isCardPaymentMention(c) &&
+      (/\b(hacen envios|tienen envio|tienen delivery|hacen delivery|envian al interior|como es el envio|costo de envio|pago contra entrega)\b/i.test(c) ||
+        /^(envio|envios|delivery)$/i.test(c))
   );
 
   if (isShippingQuery) {
@@ -11370,14 +11380,25 @@ function resolveDirectStoreQuestion(rawText: string, conv?: Conversation, quoted
     return `Todos nuestros equipos reacondicionados cuentan con **garantía certificada de 6 meses por escrito** y los nuevos con **1 año de garantía** (recepción de lunes a viernes de 8:30 AM a 6:00 PM en la *Av. Charles de Gaulle No. 133*).\n\n📄 Si deseas consultar o aplicar una garantía, envíanos por favor tu **número de orden** (se encuentra en la **parte superior de la hoja entregada**) o una **foto de esta** para tener tu equipo e historial listos al atenderte. ¿O buscas algún equipo en especial? 🛡️`;
   }
 
-  // 5. Cuentas bancarias / Transferencias
+  // 5a. Tarjeta de crédito / débito (Sí se acepta presencialmente en el local)
+  if (candidates.some(c => isCardPaymentMention(c))) {
+    const mentionsDelivery = candidates.some(c =>
+      /\b(delivery|envio|envios|domicilio|contra entrega|en casa)\b/i.test(c)
+    );
+    if (mentionsDelivery) {
+      return `💳 Los pagos con **tarjeta de crédito o débito** se aceptan **únicamente en nuestro local físico** (**Av. Charles de Gaulle No. 133, Santo Domingo Este**). Para envíos a domicilio contamos con **pago contra entrega** (efectivo o transferencia al recibir en Santo Domingo) y **transferencias bancarias** (**Banreservas, Banco Popular y BHD**). ¿Prefieres pasar por el local o coordinamos envío? 😊`;
+    }
+    return `¡Sí${namePart}! 💳 Aceptamos **tarjeta de crédito y débito** si vienes directamente a nuestro local físico (**Av. Charles de Gaulle No. 133, Santo Domingo Este**).\n\nPara envíos a domicilio contamos con **pago contra entrega** (efectivo o transferencia al recibir en Santo Domingo) y **transferencias bancarias** (**Banreservas, Banco Popular y BHD**). ¿Pasarás por el local o prefieres envío a domicilio? 😊`;
+  }
+
+  // 5b. Métodos de pago generales / Cuentas bancarias / Transferencias
   const isPaymentQuery = candidates.some(c =>
-    /\b(metodos de pago|formas de pago|tienen cuenta|numero de cuenta|cuentas de banco|aceptan transferencia|aceptan tarjeta)\b/i.test(c) ||
+    /\b(metodos de pago|formas de pago|como puedo pagar|como se paga|tienen cuenta|numero de cuenta|cuentas de banco|aceptan transferencia)\b/i.test(c) ||
     /^(cuenta|cuentas|banco|transferencia)\??$/i.test(c)
   );
 
   if (isPaymentQuery) {
-    return `Aceptamos pago contra entrega (efectivo o transferencia al recibir tu equipo en Santo Domingo) y transferencias bancarias a nuestras cuentas de **Banreservas, Banco Popular y BHD**. ¿Qué método te resulta más cómodo? 💳`;
+    return `💳 Aceptamos los siguientes métodos de pago:\n• **Tarjeta de crédito y débito** (pagando presencialmente en nuestro local de la *Av. Charles de Gaulle No. 133*)\n• **Pago contra entrega** (efectivo o transferencia al recibir tu equipo en Santo Domingo)\n• **Transferencias bancarias** (*Banreservas, Banco Popular y BHD*)\n\n¿Qué método te resulta más cómodo? 😊`;
   }
 
   return null;
@@ -12372,7 +12393,8 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
     (customMasterPrompt.includes('continúa enumerando') ||
       !customMasterPrompt.includes('CASO C — CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA') ||
       !customMasterPrompt.includes('JERARQUÍA ESTRICTA DE DECISIÓN') ||
-      !customMasterPrompt.includes('FLUJO DE ENCARGO CON TÉCNICO V4'))
+      !customMasterPrompt.includes('FLUJO DE ENCARGO CON TÉCNICO V4') ||
+      !customMasterPrompt.includes('POLÍTICA DE TARJETA DE CRÉDITO V5'))
   ) {
     customMasterPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
     if (appConfig.aiProvider) {
