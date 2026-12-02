@@ -8336,14 +8336,14 @@ function detectGenericProductFamily(query) {
       matcher: (p) => /\b(mochila|mochilas|bulto|bultos|malet[ií]n|maletines|backpack|funda)\b/i.test(`${p.name} ${p.odooCategory || ""}`)
     };
   }
-  if (/\b(disco\s*solido|disco\s*sólido|disco\s*duro|ssd|nvme|m\.2|disco\s*externo)\b/i.test(s)) {
+  if (/\b(disco\s*solido|disco\s*sólido|disco\s*duro|ssd|nvme|m\.2|disco\s*externo)\b/i.test(s) && !/\b(laptop|laptops|lapto|computadora|computadoras|pc|notebook)\b/i.test(s)) {
     return {
       id: "disco",
       label: "Discos SSD, NVMe y Discos Duros",
       matcher: (p) => /\b(ssd|disco\s*solido|disco\s*sólido|disco\s*duro|nvme|m\.2)\b/i.test(`${p.name} ${p.odooCategory || ""}`)
     };
   }
-  if (/\b(memoria\s*ram|memorias\s*ram|ram|ddr3|ddr4|ddr5)\b/i.test(s) && !/\b(disco|ssd|laptop)\b/i.test(s)) {
+  if (/\b(memoria\s*ram|memorias\s*ram|ram|ddr3|ddr4|ddr5)\b/i.test(s) && !/\b(disco|ssd|laptop|laptops|lapto|computadora|computadoras|pc|notebook)\b/i.test(s)) {
     return {
       id: "ram",
       label: "Memorias RAM (Laptop y PC)",
