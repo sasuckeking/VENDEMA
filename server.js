@@ -8545,32 +8545,47 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
   const isCatalogFollowUpRequest = /\b(cu[aá]les|cuales|qu[eé]\s+tienes|que\s+tienes|qu[eé]\s+tienen|que\s+tienen|tienes|tienen|hay|cu[aá]les\s+tienes|cu[aá]les\s+tienen|no\s+tengo\s+algo\s+en\s+mente|mu[eé]strame|mostrar|m[aá]ndame|env[ií]ame|cat[aá]logo|catalogo|lista|todas|todos|opciones|modelos|disponibles|verlas|verlos|dime\s+cu[aá]les|ense[ñn]ame)\b/i.test(
     cleanLatest
   );
+  const isBareFollowUp = isCatalogFollowUpRequest && !genericFamily && !brandFilter && !budgetFilter && !useCaseFilter && specFilters.length === 0;
   if (recentConversationText) {
     const recentLines = recentConversationText.split("\n");
     for (const line of recentLines) {
       if (!genericFamily && !brandFilter && specFilters.length === 0) {
         const inheritedFamily = detectGenericProductFamily(line);
-        if (inheritedFamily && (isCatalogFollowUpRequest || budgetFilter || useCaseFilter)) {
+        if (inheritedFamily && (isBareFollowUp || budgetFilter || useCaseFilter)) {
           genericFamily = inheritedFamily;
         }
       }
-      if (isCatalogFollowUpRequest) {
+      if (isBareFollowUp) {
+        let matchedAnyInLine = false;
         if (specFilters.length === 0) {
           const inheritedSpecs = detectRequestedSpecs(line);
-          if (inheritedSpecs.length > 0) specFilters = inheritedSpecs;
+          if (inheritedSpecs.length > 0) {
+            specFilters = inheritedSpecs;
+            matchedAnyInLine = true;
+          }
         }
         if (!brandFilter) {
           const inheritedBrand = detectRequestedBrandOrLine(line);
-          if (inheritedBrand) brandFilter = inheritedBrand;
+          if (inheritedBrand) {
+            brandFilter = inheritedBrand;
+            matchedAnyInLine = true;
+          }
         }
         if (!budgetFilter) {
           const inheritedBudget = extractBudgetQuery(line);
-          if (inheritedBudget) budgetFilter = inheritedBudget;
+          if (inheritedBudget) {
+            budgetFilter = inheritedBudget;
+            matchedAnyInLine = true;
+          }
         }
         if (!useCaseFilter) {
           const inheritedUse = detectRequestedUseCase(line);
-          if (inheritedUse) useCaseFilter = inheritedUse;
+          if (inheritedUse) {
+            useCaseFilter = inheritedUse;
+            matchedAnyInLine = true;
+          }
         }
+        if (matchedAnyInLine || genericFamily) break;
       }
     }
   }
@@ -8724,7 +8739,7 @@ ${itemsListFormatted}${catalogFooter}
     } else if (filtered.length === 0) {
       if (brandFilter) {
         filtered = laptopsInStock.filter(brandFilter.matcher);
-        if (filtered.length === 0 && !/macbook/i.test(brandFilter.label)) {
+        if (filtered.length === 0 && !/macbook/i.test(brandFilter.label) && genericFamily?.id !== "laptop" && !useCaseFilter) {
           filtered = inStock.filter(brandFilter.matcher);
         }
       } else if (budgetFilter) {
