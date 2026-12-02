@@ -4984,19 +4984,26 @@ async function syncOdooInventory() {
   if (isOdooSyncRunning) return products;
   isOdooSyncRunning = true;
   try {
-    const locations = await callOdoo("object", "execute_kw", [
-      appConfig.odoo.db,
-      appConfig.odoo.uid,
-      appConfig.odoo.apiKey,
-      "stock.location",
-      "search_read",
-      [[["usage", "=", "internal"], "|", ["complete_name", "=", "TLP/Almacen"], ["complete_name", "=", "TLP/Vitrina"]]],
-      { fields: ["id", "complete_name"] }
-    ]);
-    const vendibleLocIds = Array.isArray(locations) ? locations.map((l) => l.id).filter(Boolean) : [];
+    let webWarehouseId = 1;
+    try {
+      const webWh = await callOdoo("object", "execute_kw", [
+        appConfig.odoo.db,
+        appConfig.odoo.uid,
+        appConfig.odoo.apiKey,
+        "website",
+        "search_read",
+        [[]],
+        { fields: ["id", "warehouse_id"], limit: 1 }
+      ]);
+      if (Array.isArray(webWh) && webWh[0]?.warehouse_id?.[0]) {
+        webWarehouseId = Number(webWh[0].warehouse_id[0]) || 1;
+      }
+    } catch {
+      webWarehouseId = 1;
+    }
     const now = Date.now();
     const shouldRefreshAttrs = cachedOdooAttrValues.length === 0 || cachedOdooAttrLines.length === 0 || now - lastOdooAttrsSync > 1e3 * 60 * 30;
-    const odooContext = vendibleLocIds.length > 0 ? { location: vendibleLocIds } : void 0;
+    const odooContext = { warehouse: webWarehouseId };
     let odooProductRecords = await callOdoo("object", "execute_kw", [
       appConfig.odoo.db,
       appConfig.odoo.uid,
@@ -5206,7 +5213,7 @@ async function syncOdooInventory() {
       appConfig.odoo.lastSync = (/* @__PURE__ */ new Date()).toISOString();
       appConfig.odoo.connected = true;
       console.log(
-        `[Odoo Real-Time Sync]: Loaded ${products.length} in-stock products (${laptopCount} laptops, ${printerCount} impresoras, ${vendibleLocIds.length} ubicaciones vendibles; Recepci\xF3n excluida)`
+        `[Odoo Real-Time Sync]: Loaded ${products.length} in-stock products (${laptopCount} laptops, ${printerCount} impresoras, warehouse #${webWarehouseId})`
       );
       broadcastEvent("inventory_update", { count: products.length, lastSync: appConfig.odoo.lastSync });
     }
@@ -8368,6 +8375,15 @@ function detectGenericProductFamily(query) {
       id: "tablet",
       label: "Tablets e iPads",
       matcher: (p) => /tablet|ipad|galaxy tab|fire 8|tab 910|alcatel 1t/i.test(`${p.name} ${p.odooCategory || ""}`) && !/\b(forro|cover|funda|estuche|soporte|bracket|stand|lapiz|mica|cristal|protector|cargador|cable|bateria)\b/i.test(p.name)
+    };
+  }
+  if (/\b(iphone|iphones|celular|celulares|smartphone|smartphones|telefono\s*movil|telefonos\s*moviles)\b/i.test(s) && !/\b(forro|cover|funda|estuche|soporte|cargador|cargado|fuente|cable|audifono|audifonos|auricular|adaptador|mica|protector|bateria)\b/i.test(s)) {
+    return {
+      id: "celular",
+      label: "Celulares e iPhones",
+      matcher: (p) => p.list_price >= 2500 && /\b(iphone|smartphone|celular|galaxy\s*[sa]\d+|redmi|xiaomi)\b/i.test(p.name) && !/\b(forro|cover|funda|estuche|soporte|bracket|stand|cargador|cargado|charger|fuente|cable|lightning|audifono|audifonos|auricular|adaptador|mica|cristal|protector|bateria|magsafe|power\s*adapter)\b/i.test(
+        p.name
+      )
     };
   }
   if (/\b(repetidor|repetidores|router|routers|antena\s*wifi|switch\s*de\s*red|access\s*point)\b/i.test(s)) {

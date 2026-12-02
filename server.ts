@@ -2943,21 +2943,25 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
   isOdooSyncRunning = true;
 
   try {
-    // 1. Fetch ONLY the website sellable locations in Almacen General (TLP/Almacen & TLP/Vitrina) — matching website.warehouse_id = 1
-    // Excludes RCP/Recepcion, RMA/ALM, KCM, and TLP/Maikito Support so out-of-stock / non-web items are strictly discarded
-    const locations = await callOdoo('object', 'execute_kw', [
-      appConfig.odoo.db,
-      appConfig.odoo.uid,
-      appConfig.odoo.apiKey,
-      'stock.location',
-      'search_read',
-      [[['usage', '=', 'internal'], '|', ['complete_name', '=', 'TLP/Almacen'], ['complete_name', '=', 'TLP/Vitrina']]],
-      { fields: ['id', 'complete_name'] },
-    ]);
-
-    const vendibleLocIds: number[] = Array.isArray(locations)
-      ? locations.map((l: any) => l.id).filter(Boolean)
-      : [];
+    // 1. Fetch the exact warehouse configured on Odoo Website (todolapto.com.do -> warehouse_id = 1 "Almacen General / TLP")
+    // Using { warehouse: webWarehouseId } gives 100% 1-to-1 stock parity with todolapto.com.do (includes TLP/Almacen, TLP/Vitrina, TLP/Maikito Support; excludes RCP/Recepcion and KCM)
+    let webWarehouseId = 1;
+    try {
+      const webWh = await callOdoo('object', 'execute_kw', [
+        appConfig.odoo.db,
+        appConfig.odoo.uid,
+        appConfig.odoo.apiKey,
+        'website',
+        'search_read',
+        [[]],
+        { fields: ['id', 'warehouse_id'], limit: 1 },
+      ]);
+      if (Array.isArray(webWh) && webWh[0]?.warehouse_id?.[0]) {
+        webWarehouseId = Number(webWh[0].warehouse_id[0]) || 1;
+      }
+    } catch {
+      webWarehouseId = 1;
+    }
 
     // Refresh static product attribute definitions every 30 minutes
     const now = Date.now();
@@ -2966,10 +2970,9 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
       cachedOdooAttrLines.length === 0 ||
       now - lastOdooAttrsSync > 1000 * 60 * 30;
 
-    // 2. Fetch products using the verified sales inventory domain & context:
+    // 2. Fetch products using the exact Odoo Website warehouse context:
     // [[["virtual_available",">",0],["sale_ok","=",true],["active","=",true],["website_published","=",true]]]
-    // with context: { location: vendibleLocIds }
-    const odooContext = vendibleLocIds.length > 0 ? { location: vendibleLocIds } : undefined;
+    const odooContext = { warehouse: webWarehouseId };
 
     let odooProductRecords = await callOdoo('object', 'execute_kw', [
       appConfig.odoo.db,
@@ -3226,7 +3229,7 @@ async function syncOdooInventory(): Promise<ProductItem[]> {
       appConfig.odoo.lastSync = new Date().toISOString();
       appConfig.odoo.connected = true;
       console.log(
-        `[Odoo Real-Time Sync]: Loaded ${products.length} in-stock products (${laptopCount} laptops, ${printerCount} impresoras, ${vendibleLocIds.length} ubicaciones vendibles; Recepción excluida)`
+        `[Odoo Real-Time Sync]: Loaded ${products.length} in-stock products (${laptopCount} laptops, ${printerCount} impresoras, warehouse #${webWarehouseId})`
       );
       broadcastEvent('inventory_update', { count: products.length, lastSync: appConfig.odoo.lastSync });
     }
@@ -7722,6 +7725,23 @@ function detectGenericProductFamily(query: string): GenericProductFamily | null 
       matcher: p =>
         /tablet|ipad|galaxy tab|fire 8|tab 910|alcatel 1t/i.test(`${p.name} ${p.odooCategory || ''}`) &&
         !/\b(forro|cover|funda|estuche|soporte|bracket|stand|lapiz|mica|cristal|protector|cargador|cable|bateria)\b/i.test(p.name),
+    };
+  }
+
+  // 11b. Celulares, iPhones y Smartphones (excluyendo cargadores, cables, forros, fuentes y audífonos)
+  if (
+    /\b(iphone|iphones|celular|celulares|smartphone|smartphones|telefono\s*movil|telefonos\s*moviles)\b/i.test(s) &&
+    !/\b(forro|cover|funda|estuche|soporte|cargador|cargado|fuente|cable|audifono|audifonos|auricular|adaptador|mica|protector|bateria)\b/i.test(s)
+  ) {
+    return {
+      id: 'celular',
+      label: 'Celulares e iPhones',
+      matcher: p =>
+        p.list_price >= 2500 &&
+        /\b(iphone|smartphone|celular|galaxy\s*[sa]\d+|redmi|xiaomi)\b/i.test(p.name) &&
+        !/\b(forro|cover|funda|estuche|soporte|bracket|stand|cargador|cargado|charger|fuente|cable|lightning|audifono|audifonos|auricular|adaptador|mica|cristal|protector|bateria|magsafe|power\s*adapter)\b/i.test(
+          p.name
+        ),
     };
   }
 
