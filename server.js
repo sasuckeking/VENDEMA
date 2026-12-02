@@ -12715,12 +12715,12 @@ function enforceRealInventoryOnAiReply(candidateReply, userText, fallbackCatalog
   const realShopPaths = new Set(
     products.filter((p) => p.virtual_available > 0 && p.website_url).map((p) => String(p.website_url).trim().toLowerCase())
   );
-  const urlMatches = candidateReply.match(/https?:\/\/(?:www\.)?todolapto\.com\.do(\/shop\/[^\s)\]]+)/gi) || [];
+  const urlMatches = candidateReply.match(/https?:\/\/(?:www\.)?todolapto\.com\.do(\/shop\/[^\s)\]*_"'<>]+)/gi) || [];
   let hasFakeUrl = false;
   for (const fullUrl of urlMatches) {
-    const pathMatch = fullUrl.match(/(\/shop\/[^\s)\]]+)/i);
-    const shopPath = (pathMatch?.[1] || "").replace(/[.,;!?]+$/, "").toLowerCase();
-    if (shopPath && !realShopPaths.has(shopPath)) {
+    const pathMatch = fullUrl.match(/(\/shop\/[^\s)\]*_"'<>]+)/i);
+    const shopPath = (pathMatch?.[1] || "").replace(/[.,;!?*_"'<>`]+$/, "").toLowerCase();
+    if (shopPath && /-\d+$/.test(shopPath) && !realShopPaths.has(shopPath)) {
       hasFakeUrl = true;
       break;
     }
@@ -12738,24 +12738,26 @@ function enforceRealInventoryOnAiReply(candidateReply, userText, fallbackCatalog
   if (storeFallback) {
     return storeFallback;
   }
-  if (isAdvisoryOrComparisonQuestion(userText)) {
-    return candidateReply.replace(/https?:\/\/(?:www\.)?todolapto\.com\.do\/shop\/[^\s)\]]+/gi, "").trim() || `Con mucho gusto te explico. \xBFPodr\xEDas indicarme para qu\xE9 uso necesitas el equipo (oficina, estudios, dise\xF1o o programaci\xF3n) para recomendarte la mejor opci\xF3n? \u{1F60A}`;
+  if (isAdvisoryOrComparisonQuestion(userText) || /\b(no\s+tenemos|no\s+contamos|actualmente\s+no\s+disponemos)\b/i.test(candidateReply)) {
+    const cleaned = candidateReply.replace(/🔗?\s*https?:\/\/(?:www\.)?todolapto\.com\.do\/shop\/[^\s)\]]+/gi, "").replace(/\n{3,}/g, "\n\n").trim();
+    if (cleaned.length >= 30 && !hasFakeModelName) {
+      return cleaned;
+    }
   }
   if (fallbackCatalogBlock && fallbackCatalogBlock.trim()) {
     return fallbackCatalogBlock.trim();
   }
-  const isNonShoppingQuestion = /\b(garantia|garantía|factura|recibo|comprobante|horario|ubicacion|ubicación|direccion|dirección|envio|envío|delivery|pago|transferencia|tarjeta)\b/i.test(
-    userText || ""
-  );
-  if (isNonShoppingQuestion) {
-    return `Con mucho gusto te ayudo. \xBFPodr\xEDas confirmarme tu consulta para darte el dato exacto? \u{1F60A}`;
+  const isGamingAsk = /\b(gaming|gamer|juego|juegos)\b/i.test(userText || "");
+  const asksLaptops = /\b(laptop|laptops|lapto|notebook)\b/i.test(userText || "");
+  if (!isGamingAsk && !asksLaptops) {
+    return `Por el momento no tenemos disponible ese modelo exacto en nuestro inventario actual. \u{1F60A} Si gustas, ind\xEDcanos el modelo o las especificaciones que buscas y dime si deseas que **te contacte con un t\xE9cnico** para verificar si te lo conseguimos.`;
   }
   const inStockLaptops = products.filter((p) => p.virtual_available > 0 && p.list_price > 1 && p.category === "laptop").sort((a, b) => b.list_price - a.list_price);
   const topPerf = inStockLaptops.slice(0, 5);
   if (topPerf.length > 0) {
     const listStr = topPerf.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
-    const isGamingAsk = /\b(gaming|gamer|juego|juegos)\b/i.test(userText || "");
-    const intro = isGamingAsk ? `Por el momento no tenemos laptops gamer con tarjeta dedicada RTX/GTX en stock f\xEDsico, pero s\xED tenemos nuestros equipos reales m\xE1s potentes disponibles en tienda y web:` : `Aqu\xED tienes las opciones reales disponibles en nuestro inventario actual de *Todo Lapto*:`;
+    const isGamingAsk2 = /\b(gaming|gamer|juego|juegos)\b/i.test(userText || "");
+    const intro = isGamingAsk2 ? `Por el momento no tenemos laptops gamer con tarjeta dedicada RTX/GTX en stock f\xEDsico, pero s\xED tenemos nuestros equipos reales m\xE1s potentes disponibles en tienda y web:` : `Aqu\xED tienes las opciones reales disponibles en nuestro inventario actual de *Todo Lapto*:`;
     return `${intro}
 
 ${listStr}

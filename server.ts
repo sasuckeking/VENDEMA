@@ -12895,12 +12895,13 @@ function enforceRealInventoryOnAiReply(
       .map(p => String(p.website_url).trim().toLowerCase())
   );
 
-  const urlMatches = candidateReply.match(/https?:\/\/(?:www\.)?todolapto\.com\.do(\/shop\/[^\s)\]]+)/gi) || [];
+  const urlMatches = candidateReply.match(/https?:\/\/(?:www\.)?todolapto\.com\.do(\/shop\/[^\s)\]*_"'<>]+)/gi) || [];
   let hasFakeUrl = false;
   for (const fullUrl of urlMatches) {
-    const pathMatch = fullUrl.match(/(\/shop\/[^\s)\]]+)/i);
-    const shopPath = (pathMatch?.[1] || '').replace(/[.,;!?]+$/, '').toLowerCase();
-    if (shopPath && !realShopPaths.has(shopPath)) {
+    const pathMatch = fullUrl.match(/(\/shop\/[^\s)\]*_"'<>]+)/i);
+    const shopPath = (pathMatch?.[1] || '').replace(/[.,;!?*_"'<>`]+$/, '').toLowerCase();
+    // Only flag product-slug URLs (ending in -digits) that do not exist in real in-stock products
+    if (shopPath && /-\d+$/.test(shopPath) && !realShopPaths.has(shopPath)) {
       hasFakeUrl = true;
       break;
     }
@@ -12921,20 +12922,29 @@ function enforceRealInventoryOnAiReply(
   if (storeFallback) {
     return storeFallback;
   }
-  if (isAdvisoryOrComparisonQuestion(userText)) {
-    return candidateReply
-      .replace(/https?:\/\/(?:www\.)?todolapto\.com\.do\/shop\/[^\s)\]]+/gi, '')
-      .trim() || `Con mucho gusto te explico. ¿Podrías indicarme para qué uso necesitas el equipo (oficina, estudios, diseño o programación) para recomendarte la mejor opción? 😊`;
+
+  // If the AI already explained that we don't have the requested item (Step 1 technician-sourcing flow) or it's an advisory question, just strip any invalid URLs and preserve the AI's message!
+  if (
+    isAdvisoryOrComparisonQuestion(userText) ||
+    /\b(no\s+tenemos|no\s+contamos|actualmente\s+no\s+disponemos)\b/i.test(candidateReply)
+  ) {
+    const cleaned = candidateReply
+      .replace(/🔗?\s*https?:\/\/(?:www\.)?todolapto\.com\.do\/shop\/[^\s)\]]+/gi, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    if (cleaned.length >= 30 && !hasFakeModelName) {
+      return cleaned;
+    }
   }
+
   if (fallbackCatalogBlock && fallbackCatalogBlock.trim()) {
     return fallbackCatalogBlock.trim();
   }
 
-  const isNonShoppingQuestion = /\b(garantia|garantía|factura|recibo|comprobante|horario|ubicacion|ubicación|direccion|dirección|envio|envío|delivery|pago|transferencia|tarjeta)\b/i.test(
-    userText || ''
-  );
-  if (isNonShoppingQuestion) {
-    return `Con mucho gusto te ayudo. ¿Podrías confirmarme tu consulta para darte el dato exacto? 😊`;
+  const isGamingAsk = /\b(gaming|gamer|juego|juegos)\b/i.test(userText || '');
+  const asksLaptops = /\b(laptop|laptops|lapto|notebook)\b/i.test(userText || '');
+  if (!isGamingAsk && !asksLaptops) {
+    return `Por el momento no tenemos disponible ese modelo exacto en nuestro inventario actual. 😊 Si gustas, indícanos el modelo o las especificaciones que buscas y dime si deseas que **te contacte con un técnico** para verificar si te lo conseguimos.`;
   }
 
   const inStockLaptops = products
