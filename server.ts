@@ -12371,11 +12371,17 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
   const monitorsSorted = [...inStock.filter(p => p.category === 'monitor' && !isCableOrWiringItem(p.name, p.odooCategory) && p.list_price >= 1500)].sort((a, b) => a.list_price - b.list_price);
   const minMonitor = monitorsSorted[0]?.list_price || 2000;
 
+  const isAdvisoryQuery = isAdvisoryOrComparisonQuestion(latestQuery);
   const compactOverview = isRepairQuery
     ? `🔧 [MODO SERVICIO TÉCNICO / REPARACIÓN ACTIVO]:
 - El cliente está consultando por un equipo en reparación o servicio técnico ("${latestQuery.slice(0, 120)}").
 - ESTÁ TERMINANTEMENTE PROHIBIDO mostrar catálogos o precios de laptops en venta.
 - Aplica exclusivamente la SECCIÓN 20 del Prompt Principal (Escalamiento a Técnico 18492588738).`
+    : isAdvisoryQuery
+    ? `💡 [MODO PREGUNTA INFORMATIVA / COMPARACIÓN ACTIVO]:
+- El cliente está haciendo una pregunta comparativa o de asesoría ("${latestQuery.slice(0, 120)}").
+- Responde ÚNICAMENTE explicando esa diferencia o duda técnica de forma clara, amable y directa (3 a 5 líneas) y pregúntale para qué uso necesita el equipo.
+- ESTÁ TERMINANTEMENTE PROHIBIDO enviar catálogos completos o listas de productos en este mensaje.`
     : `RESUMEN EJECUTIVO DE INVENTARIO ODOO Y SERVICIOS EN TIEMPO REAL (${inStockCount} productos activos en stock físico en Av. Charles de Gaulle #133):
 - 💻 Laptops y Chromebooks (${laptopCount} modelos): desde RD$${minLaptop.toLocaleString()} hasta RD$${maxLaptop.toLocaleString()} (Dell Latitude, Lenovo ThinkPad, HP ProBook, Asus, Acer — Reacondicionadas Clase A con 6 meses de garantía y Nuevas con 1 año).
 - 🖨️ Impresoras (${printersSorted.length} modelos): desde RD$${minPrinter.toLocaleString()}.
@@ -13654,13 +13660,14 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
         /https:\/\/todolapto\.com\.do\/shop\/\.\.\./i.test(candidateReply) ||
         /hp-15-dw1085nr/i.test(candidateReply);
       const isProductIntent =
-        isGenericCategoryInquiry ||
-        isUseCaseRecommendationQuery ||
-        isGeneralOfferQuery ||
-        detectRequestedSpecs(baseCustomerText).length > 0 ||
-        /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
-          normalizedForIntent
-        );
+        !isAdvisoryOrComparisonQuestion(baseCustomerText) &&
+        (isGenericCategoryInquiry ||
+          isUseCaseRecommendationQuery ||
+          isGeneralOfferQuery ||
+          detectRequestedSpecs(baseCustomerText).length > 0 ||
+          /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
+            normalizedForIntent
+          ));
       if (
         hasHallucinatedTemplateCatalog ||
         (!isProductIntent &&

@@ -12294,10 +12294,14 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
   const minPrinter = printersSorted[0]?.list_price || 2500;
   const monitorsSorted = [...inStock.filter((p) => p.category === "monitor" && !isCableOrWiringItem(p.name, p.odooCategory) && p.list_price >= 1500)].sort((a, b) => a.list_price - b.list_price);
   const minMonitor = monitorsSorted[0]?.list_price || 2e3;
+  const isAdvisoryQuery = isAdvisoryOrComparisonQuestion(latestQuery);
   const compactOverview = isRepairQuery ? `\u{1F527} [MODO SERVICIO T\xC9CNICO / REPARACI\xD3N ACTIVO]:
 - El cliente est\xE1 consultando por un equipo en reparaci\xF3n o servicio t\xE9cnico ("${latestQuery.slice(0, 120)}").
 - EST\xC1 TERMINANTEMENTE PROHIBIDO mostrar cat\xE1logos o precios de laptops en venta.
-- Aplica exclusivamente la SECCI\xD3N 20 del Prompt Principal (Escalamiento a T\xE9cnico 18492588738).` : `RESUMEN EJECUTIVO DE INVENTARIO ODOO Y SERVICIOS EN TIEMPO REAL (${inStockCount} productos activos en stock f\xEDsico en Av. Charles de Gaulle #133):
+- Aplica exclusivamente la SECCI\xD3N 20 del Prompt Principal (Escalamiento a T\xE9cnico 18492588738).` : isAdvisoryQuery ? `\u{1F4A1} [MODO PREGUNTA INFORMATIVA / COMPARACI\xD3N ACTIVO]:
+- El cliente est\xE1 haciendo una pregunta comparativa o de asesor\xEDa ("${latestQuery.slice(0, 120)}").
+- Responde \xDANICAMENTE explicando esa diferencia o duda t\xE9cnica de forma clara, amable y directa (3 a 5 l\xEDneas) y preg\xFAntale para qu\xE9 uso necesita el equipo.
+- EST\xC1 TERMINANTEMENTE PROHIBIDO enviar cat\xE1logos completos o listas de productos en este mensaje.` : `RESUMEN EJECUTIVO DE INVENTARIO ODOO Y SERVICIOS EN TIEMPO REAL (${inStockCount} productos activos en stock f\xEDsico en Av. Charles de Gaulle #133):
 - \u{1F4BB} Laptops y Chromebooks (${laptopCount} modelos): desde RD$${minLaptop.toLocaleString()} hasta RD$${maxLaptop.toLocaleString()} (Dell Latitude, Lenovo ThinkPad, HP ProBook, Asus, Acer \u2014 Reacondicionadas Clase A con 6 meses de garant\xEDa y Nuevas con 1 a\xF1o).
 - \u{1F5A8}\uFE0F Impresoras (${printersSorted.length} modelos): desde RD$${minPrinter.toLocaleString()}.
 - \u{1F5A5}\uFE0F Monitores (${monitorsSorted.length} modelos): desde RD$${minMonitor.toLocaleString()}.
@@ -13301,9 +13305,9 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
       }
       candidateReply = enforceRealInventoryOnAiReply(candidateReply, baseCustomerText, catalogBlockMatch?.[1]);
       const hasHallucinatedTemplateCatalog = /\*\(\.\.\.contin[uú]a enumerando/i.test(candidateReply) || /https:\/\/todolapto\.com\.do\/shop\/\.\.\./i.test(candidateReply) || /hp-15-dw1085nr/i.test(candidateReply);
-      const isProductIntent = isGenericCategoryInquiry || isUseCaseRecommendationQuery || isGeneralOfferQuery || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
+      const isProductIntent = !isAdvisoryOrComparisonQuestion(baseCustomerText) && (isGenericCategoryInquiry || isUseCaseRecommendationQuery || isGeneralOfferQuery || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
         normalizedForIntent
-      );
+      ));
       if (hasHallucinatedTemplateCatalog || !isProductIntent && (/Cat[aá]logo completo de laptops/i.test(candidateReply) || (candidateReply.match(/\*\d{1,2}\.\*\s*\*/g) || []).length >= 10)) {
         const prefixBeforeCatalog = candidateReply.split(/🖥️\s*\*?Cat[aá]logo completo|📦\s*\*?Cat[aá]logo completo/i)[0].trim();
         if (prefixBeforeCatalog && prefixBeforeCatalog.length >= 25 && !hasHallucinatedTemplateCatalog) {
