@@ -593,7 +593,8 @@ function loadPersistedConfig() {
           !savedPrompt.includes('REGLA DE CITAS MEJORADA V2') ||
           !savedPrompt.includes('FILTRADO INTELIGENTE V3') ||
           !savedPrompt.includes('FLUJO DE ENCARGO CON TÉCNICO V4') ||
-          !savedPrompt.includes('POLÍTICA DE TARJETA DE CRÉDITO V5');
+          !savedPrompt.includes('POLÍTICA DE TARJETA DE CRÉDITO V5') ||
+          !savedPrompt.includes('GARANTÍA DE EQUIPOS Y CARGADORES V6');
         const rawSavedProvider = saved.aiProvider.provider;
         const savedProvider = (rawSavedProvider === 'gemini' || !rawSavedProvider ? 'openai' : rawSavedProvider) as AIProviderType;
         const savedModel = String(saved.aiProvider.model || '').trim();
@@ -7587,7 +7588,14 @@ function isQuotationOrPurchaseIntent(raw: string): boolean {
 // Helper: Detect if customer is querying a generic product family (mouse, impresora, teclado, bocina, etc.)
 function detectGenericProductFamily(query: string): GenericProductFamily | null {
   if (!query) return null;
-  if (isRepairOrWorkshopMessage(query) || isQuotationOrPurchaseIntent(query)) return null;
+  if (
+    isRepairOrWorkshopMessage(query) ||
+    isQuotationOrPurchaseIntent(query) ||
+    isAdvisoryOrComparisonQuestion(query) ||
+    isWarrantyOrPolicyOrFeatureQuestion(query)
+  ) {
+    return null;
+  }
   const s = query
     .toLowerCase()
     .replace(/https?:\/\/\S+/gi, ' ')
@@ -7920,6 +7928,60 @@ function isAdvisoryOrComparisonQuestion(text: string): boolean {
   );
 }
 
+function isWarrantyOrPolicyOrFeatureQuestion(text: string): boolean {
+  if (!text) return false;
+  const norm = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  // 1. Explicit warranty / coverage / replacement / return policy questions (even if mentioning cargador, bateria, laptop, etc.)
+  if (
+    /\b(garantia|garantias|devolucion|devoluciones|reembolso|reembolsos|cubre\s+la\s+garantia|entra\s+en\s+garantia|cubren)\b/i.test(
+      norm
+    )
+  ) {
+    return true;
+  }
+
+  // 2. Conditional damage / defect / replacement questions ("¿Si el cargador se daña, lo cambian?", "¿Qué pasa si sale mala?", "¿Lo cambian si falla?")
+  if (
+    /\b(lo\s+cambian|la\s+cambian|los\s+cambian|las\s+cambian|me\s+l[oa]s?\s+cambian|hacen\s+cambio|tiene\s+cambio|tienen\s+cambio|hay\s+cambio|reemplazan|me\s+responden)\b/i.test(
+      norm
+    ) ||
+    /\b(?:que\s+pasa\s+si|y\s+si|en\s+caso\s+de\s+que)\b[\s\S]{0,45}\b(se\s+dana|se\s+rompe|se\s+quema|falla|sale\s+mal[oa]|deja\s+de\s+funcionar|no\s+sirve|no\s+carga|no\s+enciende|no\s+prende|defecto|defectuos[oa])\b/i.test(
+      norm
+    ) ||
+    /\bsi\b[\s\S]{0,35}\b(se\s+dana|sale\s+mal[oa]|falla|viene\s+mal[oa]|viene\s+danad[oa]|tiene\s+defecto|deja\s+de\s+funcionar)\b/i.test(
+      norm
+    )
+  ) {
+    return true;
+  }
+
+  // 3. Included-accessory or battery-life questions about laptops ("¿Viene con cargador?", "¿Las laptops traen cargador?", "¿Cuánto dura la batería?")
+  if (
+    /\b(viene[n]?\s+con\s+(?:su\s+)?cargador|trae[n]?\s+(?:su\s+)?cargador|incluye[n]?\s+(?:el\s+|su\s+)?cargador|entregan\s+con\s+cargador)\b/i.test(
+      norm
+    ) ||
+    /\b(cuanto\s+(?:tiempo\s+)?le\s+dura\s+la\s+bateria|cuanto\s+(?:tiempo\s+)?dura\s+la\s+bateria|que\s+tal\s+la\s+bateria|estado\s+de\s+la\s+bateria)\b/i.test(
+      norm
+    )
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+// Helper: Only treat an AI reply as a truncated catalog header when it stops right after a colon/intro without completing a sentence
+function isTruncatedCatalogIntro(reply: string): boolean {
+  const t = (reply || '').trim();
+  if (!t) return true;
+  if (t.length >= 240) return false;
+  return /[:\-]\s*[*_]*$/.test(t);
+}
+
 function getRelevantProductsHighlight(
   latestQueryText: string,
   fullContextText = '',
@@ -7946,8 +8008,8 @@ function getRelevantProductsHighlight(
     return '';
   }
 
-  // Advisory or comparison question guard ("¿Qué diferencia hay entre un i5 y un i7?", "¿Cuál es mejor?"): let AI explain instead of dumping catalog
-  if (isAdvisoryOrComparisonQuestion(cleanLatest)) {
+  // Advisory, comparison, warranty, damage/replacement, or policy question guard: let AI explain instead of dumping catalog!
+  if (isAdvisoryOrComparisonQuestion(cleanLatest) || isWarrantyOrPolicyOrFeatureQuestion(cleanLatest)) {
     return '';
   }
 
@@ -11958,8 +12020,8 @@ function resolveDirectProductSelectionOrDiscountReply(
     }
   }
 
-  // Never intercept advisory/comparison questions ("¿Qué diferencia hay entre un i5 y un i7?") as single-product selection
-  if (isAdvisoryOrComparisonQuestion(cleanUserText) && !qText) {
+  // Never intercept advisory/comparison or warranty/policy questions as single-product selection
+  if ((isAdvisoryOrComparisonQuestion(cleanUserText) || isWarrantyOrPolicyOrFeatureQuestion(cleanUserText)) && !qText) {
     return null;
   }
 
@@ -12216,8 +12278,12 @@ function resolveDirectCatalogReply(rawText: string, conv?: Conversation, hasQuot
     return null;
   }
 
-  // Do not intercept simple greetings, courtesies, or advisory/comparison questions
-  if (isSimpleConversationalMessage(cleaned) || isAdvisoryOrComparisonQuestion(cleaned)) {
+  // Do not intercept simple greetings, courtesies, advisory/comparison, or warranty/policy questions
+  if (
+    isSimpleConversationalMessage(cleaned) ||
+    isAdvisoryOrComparisonQuestion(cleaned) ||
+    isWarrantyOrPolicyOrFeatureQuestion(cleaned)
+  ) {
     return null;
   }
 
@@ -12394,7 +12460,8 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
       !customMasterPrompt.includes('CASO C — CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA') ||
       !customMasterPrompt.includes('JERARQUÍA ESTRICTA DE DECISIÓN') ||
       !customMasterPrompt.includes('FLUJO DE ENCARGO CON TÉCNICO V4') ||
-      !customMasterPrompt.includes('POLÍTICA DE TARJETA DE CRÉDITO V5'))
+      !customMasterPrompt.includes('POLÍTICA DE TARJETA DE CRÉDITO V5') ||
+      !customMasterPrompt.includes('GARANTÍA DE EQUIPOS Y CARGADORES V6'))
   ) {
     customMasterPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
     if (appConfig.aiProvider) {
@@ -12453,11 +12520,21 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
   const minMonitor = monitorsSorted[0]?.list_price || 2000;
 
   const isAdvisoryQuery = isAdvisoryOrComparisonQuestion(latestQuery);
+  const isWarrantyPolicyQuery = isWarrantyOrPolicyOrFeatureQuestion(latestQuery);
   const compactOverview = isRepairQuery
     ? `🔧 [MODO SERVICIO TÉCNICO / REPARACIÓN ACTIVO]:
 - El cliente está consultando por un equipo en reparación o servicio técnico ("${latestQuery.slice(0, 120)}").
 - ESTÁ TERMINANTEMENTE PROHIBIDO mostrar catálogos o precios de laptops en venta.
 - Aplica exclusivamente la SECCIÓN 20 del Prompt Principal (Escalamiento a Técnico 18492588738).`
+    : isWarrantyPolicyQuery
+    ? `🛡️ [MODO CONSULTA DE GARANTÍA / POLÍTICA / DUDA DE PRODUCTO ACTIVO]:
+- El cliente está haciendo una pregunta puntual de garantía, cambio por daño/falla, devolución o característica incluida ("${latestQuery.slice(0, 120)}").
+- ESTÁ TERMINANTEMENTE PROHIBIDO enviar catálogos de cargadores, laptops o listas de productos.
+- Responde DIRECTAMENTE a su pregunta en 2 a 4 líneas claras según la SECCIÓN 31 y SECCIÓN 32:
+  * Productos nuevos de caja (equipos, cargadores y accesorios nuevos): **1 año de garantía**.
+  * Productos reacondicionados Clase A (y el cargador incluido con la laptop): **6 meses de garantía certificada por escrito**.
+  * Si el cargador o equipo presenta una falla de funcionamiento dentro de su período de garantía (y no es por daño físico, golpes, cables partidos o alto voltaje), **sí se evalúa en nuestro taller y se cambia o resuelve bajo garantía**.
+  * Si el cliente ya compró con nosotros y le está fallando, pídele su **número de orden** (en la **parte superior de la hoja entregada**) o una **foto de la hoja** (recepción de garantías: lunes a viernes de 8:30 AM a 6:00 PM en *Av. Charles de Gaulle No. 133*).`
     : isAdvisoryQuery
     ? `💡 [MODO PREGUNTA INFORMATIVA / COMPARACIÓN ACTIVO]:
 - El cliente está haciendo una pregunta comparativa o de asesoría ("${latestQuery.slice(0, 120)}").
@@ -12990,6 +13067,7 @@ function enforceRealInventoryOnAiReply(
   // If the AI already explained that we don't have the requested item (Step 1 technician-sourcing flow) or it's an advisory question, just strip any invalid URLs and preserve the AI's message!
   if (
     isAdvisoryOrComparisonQuestion(userText) ||
+    isWarrantyOrPolicyOrFeatureQuestion(userText) ||
     /\b(no\s+tenemos|no\s+contamos|actualmente\s+no\s+disponemos)\b/i.test(candidateReply)
   ) {
     const cleaned = candidateReply
@@ -13677,6 +13755,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       !directSelectionOrDiscount &&
       !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) &&
       !isAdvisoryOrComparisonQuestion(baseCustomerText) &&
+      !isWarrantyOrPolicyOrFeatureQuestion(baseCustomerText) &&
       !isDiscountInquiry(baseCustomerText) &&
       !isPositionalOrNumberSelection(baseCustomerText) &&
       !hasSpecificModelCodeInText(baseCustomerText) &&
@@ -13737,8 +13816,8 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       const processed = await processAndExecuteCrmTools(aiResult.text || '', conv);
       let candidateReply = processed.cleanText.trim();
 
-      // Safety Guard 1: If OpenAI truncated a catalog/spec list (e.g., stopped after a colon "< 300 chars"), complete with the verified real-stock catalog block
-      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && candidateReply.length < 300 && catalogBlockMatch[1].length > 350) {
+      // Safety Guard 1: Only if OpenAI truncated a catalog/spec list mid-intro (e.g., stopped right after a colon ":"), complete with the verified real-stock catalog block
+      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && isTruncatedCatalogIntro(candidateReply) && catalogBlockMatch[1].length > 350) {
         candidateReply = catalogBlockMatch[1].trim();
       }
 
@@ -13752,6 +13831,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
         /hp-15-dw1085nr/i.test(candidateReply);
       const isProductIntent =
         !isAdvisoryOrComparisonQuestion(baseCustomerText) &&
+        !isWarrantyOrPolicyOrFeatureQuestion(baseCustomerText) &&
         (isGenericCategoryInquiry ||
           isUseCaseRecommendationQuery ||
           isGeneralOfferQuery ||
@@ -14444,7 +14524,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
 
     const processedDraft = await processAndExecuteCrmTools(result.text, conv);
     let cleanText =
-      directCatalogAnswer && processedDraft.cleanText.trim().length < 300 && directCatalogAnswer.length > 350
+      directCatalogAnswer && isTruncatedCatalogIntro(processedDraft.cleanText) && directCatalogAnswer.length > 350
         ? directCatalogAnswer
         : processedDraft.cleanText;
     cleanText = enforceRealInventoryOnAiReply(cleanText, baseText, directCatalogAnswer || undefined);

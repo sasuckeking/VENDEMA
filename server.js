@@ -772,11 +772,14 @@ Si el cliente env\xEDa un video, documento, sticker o ubicaci\xF3n, responde que
 
 ---
 
-# 31. GARANT\xCDAS Y FLUJO DE SOPORTE
+# 31. GARANT\xCDAS Y FLUJO DE SOPORTE \u2014 GARANT\xCDA DE EQUIPOS Y CARGADORES V6
 
-* **PRODUCTOS NUEVOS DE CAJA:** Garant\xEDa de 1 a\xF1o.
-* **PRODUCTOS REACONDICIONADOS / USADOS:** Garant\xEDa de 6 meses.
-* **FLUJO OBLIGATORIO DE SOPORTE T\xC9CNICO Y GARANT\xCDAS:**
+* **PRODUCTOS NUEVOS DE CAJA (equipos, cargadores y accesorios nuevos):** Garant\xEDa de **1 a\xF1o**.
+* **PRODUCTOS REACONDICIONADOS / USADOS (laptops Clase A y su cargador incluido):** Garant\xEDa certificada de **6 meses por escrito**.
+* **\xBFSI EL CARGADOR O EQUIPO SE DA\xD1A / FALLA, LO CAMBIAN?:**
+  - **\xA1S\xED!** Si el cargador o el equipo presenta una falla de f\xE1brica o de funcionamiento normal dentro de su per\xEDodo de garant\xEDa, **s\xED lo evaluamos en nuestro taller y realizamos el cambio o soluci\xF3n correspondiente bajo garant\xEDa** (la garant\xEDa cubre defectos de funcionamiento; no aplica por golpes, ca\xEDdas, cables partidos/rotos, humedad o alto voltaje/cortocircuito).
+  - **ESTRICTAMENTE PROHIBIDO** enviar el cat\xE1logo de cargadores o de laptops en venta cuando el cliente est\xE1 preguntando qu\xE9 pasa si se da\xF1a un cargador/equipo o si tiene garant\xEDa/cambio. Responde \xFAnicamente su duda de garant\xEDa en 2 a 4 l\xEDneas claras.
+* **FLUJO OBLIGATORIO DE SOPORTE T\xC9CNICO Y GARANT\xCDAS (CUANDO YA COMPR\xD3 Y TIENE UN FALLO):**
   1. **No interrogues innecesariamente** sobre fallas t\xE9cnicas complejas; tu prioridad es identificar el equipo y la compra.
   2. Solic\xEDtale amablemente su **n\xFAmero de orden**, indic\xE1ndole que se encuentra en la **parte superior de la hoja/factura** que se le entreg\xF3 con el equipo, o p\xEDdele que env\xEDe una **foto clara** de dicha hoja.
   3. Una vez recibido el n\xFAmero de orden o la foto, confirma la recepci\xF3n e inf\xF3rmale que un t\xE9cnico/asesor ya cuenta con los datos de su equipo y le atender\xE1 de inmediato.
@@ -3021,7 +3024,7 @@ function loadPersistedConfig() {
       if (saved.globalAiActive !== void 0) appConfig.globalAiActive = Boolean(saved.globalAiActive);
       if (saved.aiProvider) {
         const savedPrompt = saved.aiProvider.systemPrompt || "";
-        const shouldRefreshPrompt = !savedPrompt || savedPrompt.includes("1\uFE0F\u20E3 *NOMBRE COMPLETO*") || !savedPrompt.includes("REGLA DE CITAS MEJORADA V2") || !savedPrompt.includes("FILTRADO INTELIGENTE V3") || !savedPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !savedPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5");
+        const shouldRefreshPrompt = !savedPrompt || savedPrompt.includes("1\uFE0F\u20E3 *NOMBRE COMPLETO*") || !savedPrompt.includes("REGLA DE CITAS MEJORADA V2") || !savedPrompt.includes("FILTRADO INTELIGENTE V3") || !savedPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !savedPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5") || !savedPrompt.includes("GARANT\xCDA DE EQUIPOS Y CARGADORES V6");
         const rawSavedProvider = saved.aiProvider.provider;
         const savedProvider = rawSavedProvider === "gemini" || !rawSavedProvider ? "openai" : rawSavedProvider;
         const savedModel = String(saved.aiProvider.model || "").trim();
@@ -8282,7 +8285,9 @@ function isQuotationOrPurchaseIntent(raw) {
 }
 function detectGenericProductFamily(query) {
   if (!query) return null;
-  if (isRepairOrWorkshopMessage(query) || isQuotationOrPurchaseIntent(query)) return null;
+  if (isRepairOrWorkshopMessage(query) || isQuotationOrPurchaseIntent(query) || isAdvisoryOrComparisonQuestion(query) || isWarrantyOrPolicyOrFeatureQuestion(query)) {
+    return null;
+  }
   const s = query.toLowerCase().replace(/https?:\/\/\S+/gi, " ").replace(/\btodo\s*lapto\b/gi, " ");
   if (/\b(mouse|mouses|rat[oó]n|ratones)\b/i.test(s) && !/\b(pad|alfombrilla)\b/i.test(s)) {
     return {
@@ -8516,6 +8521,38 @@ function isAdvisoryOrComparisonQuestion(text) {
     norm
   );
 }
+function isWarrantyOrPolicyOrFeatureQuestion(text) {
+  if (!text) return false;
+  const norm = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/\b(garantia|garantias|devolucion|devoluciones|reembolso|reembolsos|cubre\s+la\s+garantia|entra\s+en\s+garantia|cubren)\b/i.test(
+    norm
+  )) {
+    return true;
+  }
+  if (/\b(lo\s+cambian|la\s+cambian|los\s+cambian|las\s+cambian|me\s+l[oa]s?\s+cambian|hacen\s+cambio|tiene\s+cambio|tienen\s+cambio|hay\s+cambio|reemplazan|me\s+responden)\b/i.test(
+    norm
+  ) || /\b(?:que\s+pasa\s+si|y\s+si|en\s+caso\s+de\s+que)\b[\s\S]{0,45}\b(se\s+dana|se\s+rompe|se\s+quema|falla|sale\s+mal[oa]|deja\s+de\s+funcionar|no\s+sirve|no\s+carga|no\s+enciende|no\s+prende|defecto|defectuos[oa])\b/i.test(
+    norm
+  ) || /\bsi\b[\s\S]{0,35}\b(se\s+dana|sale\s+mal[oa]|falla|viene\s+mal[oa]|viene\s+danad[oa]|tiene\s+defecto|deja\s+de\s+funcionar)\b/i.test(
+    norm
+  )) {
+    return true;
+  }
+  if (/\b(viene[n]?\s+con\s+(?:su\s+)?cargador|trae[n]?\s+(?:su\s+)?cargador|incluye[n]?\s+(?:el\s+|su\s+)?cargador|entregan\s+con\s+cargador)\b/i.test(
+    norm
+  ) || /\b(cuanto\s+(?:tiempo\s+)?le\s+dura\s+la\s+bateria|cuanto\s+(?:tiempo\s+)?dura\s+la\s+bateria|que\s+tal\s+la\s+bateria|estado\s+de\s+la\s+bateria)\b/i.test(
+    norm
+  )) {
+    return true;
+  }
+  return false;
+}
+function isTruncatedCatalogIntro(reply) {
+  const t = (reply || "").trim();
+  if (!t) return true;
+  if (t.length >= 240) return false;
+  return /[:\-]\s*[*_]*$/.test(t);
+}
 function getRelevantProductsHighlight(latestQueryText, fullContextText = "", recentConversationText = "") {
   if (!latestQueryText && !fullContextText && !recentConversationText || products.length === 0) return "";
   const userOnlyLatest = normalizePhoneticProductText(
@@ -8525,7 +8562,7 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
   if (isSimpleConversationalMessage(cleanLatest)) {
     return "";
   }
-  if (isAdvisoryOrComparisonQuestion(cleanLatest)) {
+  if (isAdvisoryOrComparisonQuestion(cleanLatest) || isWarrantyOrPolicyOrFeatureQuestion(cleanLatest)) {
     return "";
   }
   if (isRepairOrWorkshopMessage(cleanLatest)) {
@@ -12030,7 +12067,7 @@ function resolveDirectProductSelectionOrDiscountReply(conv, targetCustomerMsg, b
       return null;
     }
   }
-  if (isAdvisoryOrComparisonQuestion(cleanUserText) && !qText) {
+  if ((isAdvisoryOrComparisonQuestion(cleanUserText) || isWarrantyOrPolicyOrFeatureQuestion(cleanUserText)) && !qText) {
     return null;
   }
   const wantsDiscount = isDiscountInquiry(cleanUserText) || Boolean(qText) && isPointerBump && isDiscountInquiry(qText);
@@ -12250,7 +12287,7 @@ function resolveDirectCatalogReply(rawText, conv, hasQuote = false) {
   if (isCustomerSellingOrStoreBuyingQuery(cleaned)) {
     return null;
   }
-  if (isSimpleConversationalMessage(cleaned) || isAdvisoryOrComparisonQuestion(cleaned)) {
+  if (isSimpleConversationalMessage(cleaned) || isAdvisoryOrComparisonQuestion(cleaned) || isWarrantyOrPolicyOrFeatureQuestion(cleaned)) {
     return null;
   }
   if (/\b(apartar|ap[aá]rtame|lo\s*quiero|la\s*quiero|me\s*llevo|comprar|hacer\s*pedido|mi\s*direcci[oó]n|env[ií]amelo|m[aá]ndamelo|calle|sector|avenida|residencial|urbanizaci[oó]n|contra\s*entrega|ya\s*transfer[ií]|comprobante)\b/i.test(
@@ -12334,7 +12371,7 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
     return buildFastConversationalSystemInstruction(conv);
   }
   let customMasterPrompt = (appConfig.aiProvider?.systemPrompt || "").trim();
-  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA") || !customMasterPrompt.includes("JERARQU\xCDA ESTRICTA DE DECISI\xD3N") || !customMasterPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !customMasterPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5"))) {
+  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA") || !customMasterPrompt.includes("JERARQU\xCDA ESTRICTA DE DECISI\xD3N") || !customMasterPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !customMasterPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5") || !customMasterPrompt.includes("GARANT\xCDA DE EQUIPOS Y CARGADORES V6"))) {
     customMasterPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
     if (appConfig.aiProvider) {
       appConfig.aiProvider.systemPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
@@ -12371,10 +12408,18 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
   const monitorsSorted = [...inStock.filter((p) => p.category === "monitor" && !isCableOrWiringItem(p.name, p.odooCategory) && p.list_price >= 1500)].sort((a, b) => a.list_price - b.list_price);
   const minMonitor = monitorsSorted[0]?.list_price || 2e3;
   const isAdvisoryQuery = isAdvisoryOrComparisonQuestion(latestQuery);
+  const isWarrantyPolicyQuery = isWarrantyOrPolicyOrFeatureQuestion(latestQuery);
   const compactOverview = isRepairQuery ? `\u{1F527} [MODO SERVICIO T\xC9CNICO / REPARACI\xD3N ACTIVO]:
 - El cliente est\xE1 consultando por un equipo en reparaci\xF3n o servicio t\xE9cnico ("${latestQuery.slice(0, 120)}").
 - EST\xC1 TERMINANTEMENTE PROHIBIDO mostrar cat\xE1logos o precios de laptops en venta.
-- Aplica exclusivamente la SECCI\xD3N 20 del Prompt Principal (Escalamiento a T\xE9cnico 18492588738).` : isAdvisoryQuery ? `\u{1F4A1} [MODO PREGUNTA INFORMATIVA / COMPARACI\xD3N ACTIVO]:
+- Aplica exclusivamente la SECCI\xD3N 20 del Prompt Principal (Escalamiento a T\xE9cnico 18492588738).` : isWarrantyPolicyQuery ? `\u{1F6E1}\uFE0F [MODO CONSULTA DE GARANT\xCDA / POL\xCDTICA / DUDA DE PRODUCTO ACTIVO]:
+- El cliente est\xE1 haciendo una pregunta puntual de garant\xEDa, cambio por da\xF1o/falla, devoluci\xF3n o caracter\xEDstica incluida ("${latestQuery.slice(0, 120)}").
+- EST\xC1 TERMINANTEMENTE PROHIBIDO enviar cat\xE1logos de cargadores, laptops o listas de productos.
+- Responde DIRECTAMENTE a su pregunta en 2 a 4 l\xEDneas claras seg\xFAn la SECCI\xD3N 31 y SECCI\xD3N 32:
+  * Productos nuevos de caja (equipos, cargadores y accesorios nuevos): **1 a\xF1o de garant\xEDa**.
+  * Productos reacondicionados Clase A (y el cargador incluido con la laptop): **6 meses de garant\xEDa certificada por escrito**.
+  * Si el cargador o equipo presenta una falla de funcionamiento dentro de su per\xEDodo de garant\xEDa (y no es por da\xF1o f\xEDsico, golpes, cables partidos o alto voltaje), **s\xED se eval\xFAa en nuestro taller y se cambia o resuelve bajo garant\xEDa**.
+  * Si el cliente ya compr\xF3 con nosotros y le est\xE1 fallando, p\xEDdele su **n\xFAmero de orden** (en la **parte superior de la hoja entregada**) o una **foto de la hoja** (recepci\xF3n de garant\xEDas: lunes a viernes de 8:30 AM a 6:00 PM en *Av. Charles de Gaulle No. 133*).` : isAdvisoryQuery ? `\u{1F4A1} [MODO PREGUNTA INFORMATIVA / COMPARACI\xD3N ACTIVO]:
 - El cliente est\xE1 haciendo una pregunta comparativa o de asesor\xEDa ("${latestQuery.slice(0, 120)}").
 - Responde \xDANICAMENTE explicando esa diferencia o duda t\xE9cnica de forma clara, amable y directa (3 a 5 l\xEDneas) y preg\xFAntale para qu\xE9 uso necesita el equipo.
 - EST\xC1 TERMINANTEMENTE PROHIBIDO enviar cat\xE1logos completos o listas de productos en este mensaje.` : `RESUMEN EJECUTIVO DE INVENTARIO ODOO Y SERVICIOS EN TIEMPO REAL (${inStockCount} productos activos en stock f\xEDsico en Av. Charles de Gaulle #133):
@@ -12793,7 +12838,7 @@ function enforceRealInventoryOnAiReply(candidateReply, userText, fallbackCatalog
   if (storeFallback) {
     return storeFallback;
   }
-  if (isAdvisoryOrComparisonQuestion(userText) || /\b(no\s+tenemos|no\s+contamos|actualmente\s+no\s+disponemos)\b/i.test(candidateReply)) {
+  if (isAdvisoryOrComparisonQuestion(userText) || isWarrantyOrPolicyOrFeatureQuestion(userText) || /\b(no\s+tenemos|no\s+contamos|actualmente\s+no\s+disponemos)\b/i.test(candidateReply)) {
     const cleaned = candidateReply.replace(/🔗?\s*https?:\/\/(?:www\.)?todolapto\.com\.do\/shop\/[^\s)\]]+/gi, "").replace(/\n{3,}/g, "\n\n").trim();
     if (cleaned.length >= 30 && !hasFakeModelName) {
       return cleaned;
@@ -13331,7 +13376,7 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
     const isUseCaseRecommendationQuery = /\b(oficina|diseno|arquitectura|ingenier|programacion|gaming|juego|juegos|universidad|estudio|estudiantes|trabajo|contabilidad|algunos de los modelos|me funcionen|para mi|recomend|cual me recomiendas|cual es mejor|presupuesto|economica|barata|baratas)\b/i.test(
       normalizedForIntent
     );
-    const isGenericCategoryInquiry = !storeAnswer && !hasQuote && !isStatusReply && !isRepairOrPickupQuery && !isQuotationOrBuyQuery && !isUseCaseRecommendationQuery && !directSelectionOrDiscount && !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) && !isAdvisoryOrComparisonQuestion(baseCustomerText) && !isDiscountInquiry(baseCustomerText) && !isPositionalOrNumberSelection(baseCustomerText) && !hasSpecificModelCodeInText(baseCustomerText) && (targetCustomerMsg.type !== "audio" || Boolean(targetCustomerMsg.transcription)) && targetCustomerMsg.type !== "image" && targetCustomerMsg.type !== "video" && (Boolean(genericFamily) || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
+    const isGenericCategoryInquiry = !storeAnswer && !hasQuote && !isStatusReply && !isRepairOrPickupQuery && !isQuotationOrBuyQuery && !isUseCaseRecommendationQuery && !directSelectionOrDiscount && !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) && !isAdvisoryOrComparisonQuestion(baseCustomerText) && !isWarrantyOrPolicyOrFeatureQuestion(baseCustomerText) && !isDiscountInquiry(baseCustomerText) && !isPositionalOrNumberSelection(baseCustomerText) && !hasSpecificModelCodeInText(baseCustomerText) && (targetCustomerMsg.type !== "audio" || Boolean(targetCustomerMsg.transcription)) && targetCustomerMsg.type !== "image" && targetCustomerMsg.type !== "video" && (Boolean(genericFamily) || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
       normalizedForIntent
     ));
     const isGeneralOfferQuery = isGeneralStoreOfferOrCategoriesQuery(baseCustomerText);
@@ -13378,12 +13423,12 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
       });
       const processed = await processAndExecuteCrmTools(aiResult.text || "", conv);
       let candidateReply = processed.cleanText.trim();
-      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && candidateReply.length < 300 && catalogBlockMatch[1].length > 350) {
+      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && isTruncatedCatalogIntro(candidateReply) && catalogBlockMatch[1].length > 350) {
         candidateReply = catalogBlockMatch[1].trim();
       }
       candidateReply = enforceRealInventoryOnAiReply(candidateReply, baseCustomerText, catalogBlockMatch?.[1]);
       const hasHallucinatedTemplateCatalog = /\*\(\.\.\.contin[uú]a enumerando/i.test(candidateReply) || /https:\/\/todolapto\.com\.do\/shop\/\.\.\./i.test(candidateReply) || /hp-15-dw1085nr/i.test(candidateReply);
-      const isProductIntent = !isAdvisoryOrComparisonQuestion(baseCustomerText) && (isGenericCategoryInquiry || isUseCaseRecommendationQuery || isGeneralOfferQuery || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
+      const isProductIntent = !isAdvisoryOrComparisonQuestion(baseCustomerText) && !isWarrantyOrPolicyOrFeatureQuestion(baseCustomerText) && (isGenericCategoryInquiry || isUseCaseRecommendationQuery || isGeneralOfferQuery || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
         normalizedForIntent
       ));
       if (hasHallucinatedTemplateCatalog || !isProductIntent && (/Cat[aá]logo completo de laptops/i.test(candidateReply) || (candidateReply.match(/\*\d{1,2}\.\*\s*\*/g) || []).length >= 10)) {
@@ -13978,7 +14023,7 @@ Responde siguiendo las reglas del Agente Oficial de Ventas de Todo Lapto de form
       allowFallback: false
     });
     const processedDraft = await processAndExecuteCrmTools(result.text, conv);
-    let cleanText = directCatalogAnswer && processedDraft.cleanText.trim().length < 300 && directCatalogAnswer.length > 350 ? directCatalogAnswer : processedDraft.cleanText;
+    let cleanText = directCatalogAnswer && isTruncatedCatalogIntro(processedDraft.cleanText) && directCatalogAnswer.length > 350 ? directCatalogAnswer : processedDraft.cleanText;
     cleanText = enforceRealInventoryOnAiReply(cleanText, baseText, directCatalogAnswer || void 0);
     const toolsExecuted = processedDraft.toolsExecuted;
     res.json({
