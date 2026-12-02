@@ -591,7 +591,8 @@ function loadPersistedConfig() {
           !savedPrompt ||
           savedPrompt.includes('1️⃣ *NOMBRE COMPLETO*') ||
           !savedPrompt.includes('REGLA DE CITAS MEJORADA V2') ||
-          !savedPrompt.includes('FILTRADO INTELIGENTE V3');
+          !savedPrompt.includes('FILTRADO INTELIGENTE V3') ||
+          !savedPrompt.includes('FLUJO DE ENCARGO CON TÉCNICO V4');
         const rawSavedProvider = saved.aiProvider.provider;
         const savedProvider = (rawSavedProvider === 'gemini' || !rawSavedProvider ? 'openai' : rawSavedProvider) as AIProviderType;
         const savedModel = String(saved.aiProvider.model || '').trim();
@@ -8073,19 +8074,30 @@ function getRelevantProductsHighlight(
     familyProducts.sort((a, b) => a.list_price - b.list_price);
     hasPrimaryFilterSection = true;
 
+    const explicitlyAsksAlternatives = /\b(alternativa|alternativas|otra|otras|otro|otros|que\s+mas\s+tienes|cuales\s+si\s+tienes|muestrame\s+las\s+otras)\b/i.test(
+      cleanLatest
+    );
     if (familyProducts.length > 0 && brandMissingInFamily && brandFilter) {
-      const altListFormatted = familyProducts
-        .slice(0, 10)
-        .map((p, idx) => formatWhatsAppProductBlock(p, idx))
-        .join('\n\n');
-      sections.push(
-        `=== ⚠️ SIN STOCK EN MARCA ${brandFilter.label.toUpperCase()} PARA ${genericFamily.label.toUpperCase()} — OFRECER ALTERNATIVAS REALES Y TÉCNICO POR ENCARGO ===
-1. Informa con total honestidad que por el momento NO tenemos ${genericFamily.label} marca ${brandFilter.label} disponibles en stock.
-2. Pregúntale amablemente si desea indicarnos las **especificaciones exactas** que busca y si quiere que **le contacte con un técnico para verificar si se lo conseguimos** por encargo.
-3. Además, ofrécele como alternativas reales estas opciones de ${genericFamily.label} que SÍ tenemos disponibles en stock hoy (con su precio, stock y enlace real):
+      if (explicitlyAsksAlternatives) {
+        const altListFormatted = familyProducts
+          .slice(0, 10)
+          .map((p, idx) => formatWhatsAppProductBlock(p, idx))
+          .join('\n\n');
+        sections.push(
+          `=== 🎯 ALTERNATIVAS REALES EN STOCK DE ${genericFamily.label.toUpperCase()} ===
+Aquí tienes las opciones reales de ${genericFamily.label} disponibles en stock hoy:
 
 ${altListFormatted}`
-      );
+        );
+      } else {
+        sections.push(
+          `=== ⚠️ PRODUCTO / MARCA NO DISPONIBLE (${genericFamily.label.toUpperCase()} — ${brandFilter.label.toUpperCase()}) — PASO 1 OBLIGATORIO ===
+🚨 INSTRUCCIÓN ESTRICTA PARA ESTE PRIMER MENSAJE (NO ENVÍES CATÁLOGO DE OTROS PRODUCTOS AÚN):
+1. Explícale amablemente que en este momento **no tenemos ${genericFamily.label} de ${brandFilter.label}** disponibles en nuestro inventario actual.
+2. Dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca y pregúntale **si quiere que le contacte con un técnico para que verifique si se lo consigue**.
+3. En una sola frase corta al final puedes mencionar que, si prefiere, también podemos mostrarle otras marcas de ${genericFamily.label} que sí tenemos en tienda, pero **PROHIBIDO enviar la lista de otros productos en este primer mensaje**.`
+        );
+      }
     } else if (familyProducts.length > 0) {
       const brandNote = brandFilter ? ` DE MARCA ${brandFilter.label.toUpperCase()}` : ' (CATÁLOGO COMPLETO MULTIMARCA EN STOCK)';
       const itemsListFormatted = familyProducts
@@ -8125,9 +8137,10 @@ ${itemsListFormatted}${catalogFooter}
       );
     } else {
       sections.push(
-        `=== ⚠️ SIN STOCK ACTUAL PARA ${genericFamily.label.toUpperCase()}${brandFilter ? ` (${brandFilter.label})` : ''} ===
-1. Informa cordialmente al cliente que en este momento no tenemos unidades disponibles de ${genericFamily.label}${brandFilter ? ` marca ${brandFilter.label}` : ''} en stock físico.
-2. Pregúntale si desea indicarnos las **especificaciones exactas** que busca y si quiere que **le contacte con un técnico** para verificar si se lo conseguimos por encargo, y ofrécele alternativas reales disponibles en tienda.`
+        `=== ⚠️ SIN STOCK ACTUAL PARA ${genericFamily.label.toUpperCase()}${brandFilter ? ` (${brandFilter.label})` : ''} — PASO 1 OBLIGATORIO ===
+🚨 INSTRUCCIÓN ESTRICTA (NO ENVÍES LISTAS DE OTROS PRODUCTOS AÚN):
+1. Explícale cordialmente al cliente que en este momento **no tenemos ${genericFamily.label}${brandFilter ? ` de ${brandFilter.label}` : ''}** disponibles en stock físico.
+2. Dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca y pregúntale **si quiere que le contacte con un técnico para que verifique si se lo consigue**.`
       );
     }
   } else if (!isSingleModelOrSelection && (brandFilter || budgetFilter || useCaseFilter || wantsOnlyNew || specFilters.length > 0)) {
@@ -8208,9 +8221,10 @@ ${readyFilteredList}
       );
     } else {
       sections.push(
-        `=== ⚠️ SIN COINCIDENCIAS EXACTAS PARA EL FILTRO (${activeFilterLabels.join(' + ')}) ===
-1. Informa cordialmente al cliente que en este momento no tenemos un modelo exacto con esa combinación (${activeFilterLabels.join(' + ')}) en stock físico.
-2. Pregúntale si desea indicarnos las **especificaciones exactas** que busca y si quiere que **le contacte con un técnico** para verificar si se lo conseguimos, y muéstrale las opciones más cercanas disponibles en nuestro inventario real.`
+        `=== ⚠️ SIN COINCIDENCIAS EXACTAS PARA EL FILTRO (${activeFilterLabels.join(' + ')}) — PASO 1 OBLIGATORIO ===
+🚨 INSTRUCCIÓN ESTRICTA (NO ENVÍES LISTAS LARGAS DE OTROS PRODUCTOS AÚN):
+1. Explícale cordialmente al cliente que en este momento **no tenemos disponible un equipo con esa combinación (${activeFilterLabels.join(' + ')})** en nuestro inventario actual.
+2. Dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca y pregúntale **si quiere que le contacte con un técnico para que verifique si se lo consigue** (o si prefiere ver otras alternativas que sí tenemos en stock).`
       );
     }
   }
@@ -11759,15 +11773,17 @@ function resolveHumanOrTechnicianEscalation(
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
-  const assistantOfferedTechSourcingOrUpgrade = /\b(contacte\s+con\s+un\s+tecnico|contacto\s+con\s+un\s+tecnico|verificar\s+si\s+(?:te\s+lo|se\s+lo)\s+conseguimos|te\s+pongo\s+en\s+contacto\s+con\s+un\s+tecnico|comunico\s+con\s+un\s+tecnico|ampliarla\s+con\s+un\s+tecnico)\b/i.test(
+  const assistantOfferedTechSourcingOrUpgrade = /\b(contact\w*\s+con\s+un\s+tecnico|conect\w*\s+con\s+un\s+tecnico|comunic\w*\s+con\s+un\s+tecnico|verific\w*\s+si\s+(?:te\s+|se\s+)?(?:lo|la|los|las)?\s*consegui\w*|ampliarl[oa]\s+con\s+un\s+tecnico)\b/i.test(
     lastAssistantNorm
   );
+  const asksForAlternativesInstead = /\b(alternativa|alternativas|otra|otras|otro|otros|muestrame|mostrar)\b/i.test(norm);
   const customerConfirmedTechSourcing =
     assistantOfferedTechSourcingOrUpgrade &&
+    !asksForAlternativesInstead &&
     (/\b(si|claro|dale|ok|okay|por\s*favor|xfa|hazlo|contacta|contactame|envia|manda|quiero|perfecto|esta\s*bien|con\s*el\s*tecnico)\b/i.test(
       norm
     ) ||
-      (/\b(gb|tb|i3|i5|i7|ryzen|ram|ssd|pulgadas|samsung|apple|macbook|pantalla)\b/i.test(norm) && norm.length >= 6));
+      (/\b(gb|tb|i3|i5|i7|ryzen|ram|ssd|pulgadas|samsung|apple|macbook|pantalla|galaxy|tab)\b/i.test(norm) && norm.length >= 6));
 
   if (customerConfirmedTechSourcing) {
     const alertText =
@@ -12313,7 +12329,8 @@ function buildMasterSalesSystemInstruction(conv?: Conversation, latestQuery = ''
     customMasterPrompt &&
     (customMasterPrompt.includes('continúa enumerando') ||
       !customMasterPrompt.includes('CASO C — CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA') ||
-      !customMasterPrompt.includes('JERARQUÍA ESTRICTA DE DECISIÓN'))
+      !customMasterPrompt.includes('JERARQUÍA ESTRICTA DE DECISIÓN') ||
+      !customMasterPrompt.includes('FLUJO DE ENCARGO CON TÉCNICO V4'))
   ) {
     customMasterPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
     if (appConfig.aiProvider) {

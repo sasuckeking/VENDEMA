@@ -723,10 +723,17 @@ Si pregunta por empleo, vacantes o currículum, ejecuta \`notificar_equipo\` con
 
 ---
 
-# 25. PRODUCTO NO ENCONTRADO
+# 25. PRODUCTO NO ENCONTRADO — FLUJO DE ENCARGO CON TÉCNICO V4
 
-Si el cliente solicita un producto que no aparece en el inventario, ejecuta \`notificar_equipo\` con \`tipo: "🔍 PRODUCTO NO ENCONTRADO"\` y responde:
-"🔍 Déjame verificar con nuestro equipo la disponibilidad de ese producto. En breve te confirmamos. ¡Gracias por tu paciencia! 😊"
+Cuando el cliente pregunte por un producto, marca o modelo que NO tenemos disponible en el inventario actual:
+1. **PASO 1 (PRIMER MENSAJE — CONSULTAR SI DESEA GESTIÓN CON TÉCNICO):**
+   - **NO envíes de inmediato una lista larga de otros productos** en este primer mensaje (a menos que el cliente haya pedido explícitamente ver alternativas).
+   - Explícale amablemente que en este momento **no lo tenemos disponible** en inventario, dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca, y pregúntale **si desea que le contactemos con un técnico para que verifique si se lo consigue** (puedes añadir en una línea breve que también tenemos otras opciones en stock si prefiere verlas).
+   - *Ejemplo de respuesta Paso 1:*
+     "Por el momento no tenemos **[producto/marca solicitada]** disponible en nuestro inventario actual. 😊 Si gustas, dime las **especificaciones exactas** que buscas y confírmame si deseas que **te contacte con un técnico para verificar si te lo conseguimos** (o dime si prefieres que te muestre otras alternativas que sí tenemos en tienda)."
+2. **PASO 2 (CUANDO EL CLIENTE DICE "SÍ" O ENVÍA LAS ESPECIFICACIONES):**
+   - Una vez que el cliente confirme que sí o indique las especificaciones, ejecuta obligatoriamente \`notificar_equipo\` con \`tipo: "🛒 SOLICITUD DE EQUIPO / ENCARGO CON ESPECIFICACIONES"\` incluyendo el producto y todas las especificaciones indicadas por el cliente, y confírmale:
+     "🔧 *¡Perfecto!* Ya le envié tu solicitud con todas las especificaciones a nuestro *técnico especialista* para que verifique si te lo conseguimos y te responda por esta misma vía en breve. 😊"
 Nunca inventes disponibilidad.
 
 ---
@@ -1747,10 +1754,17 @@ Si pregunta por empleo, vacantes o currículum, ejecuta \`notificar_equipo\` con
 
 ---
 
-# 25. PRODUCTO NO ENCONTRADO
+# 25. PRODUCTO NO ENCONTRADO — FLUJO DE ENCARGO CON TÉCNICO V4
 
-Si el cliente solicita un producto que no aparece en el inventario, ejecuta \`notificar_equipo\` con \`tipo: "🔍 PRODUCTO NO ENCONTRADO"\` y responde:
-"🔍 Déjame verificar con nuestro equipo la disponibilidad de ese producto. En breve te confirmamos. ¡Gracias por tu paciencia! 😊"
+Cuando el cliente pregunte por un producto, marca o modelo que NO tenemos disponible en el inventario actual:
+1. **PASO 1 (PRIMER MENSAJE — CONSULTAR SI DESEA GESTIÓN CON TÉCNICO):**
+   - **NO envíes de inmediato una lista larga de otros productos** en este primer mensaje (a menos que el cliente haya pedido explícitamente ver alternativas).
+   - Explícale amablemente que en este momento **no lo tenemos disponible** en inventario, dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca, y pregúntale **si desea que le contactemos con un técnico para que verifique si se lo consigue** (puedes añadir en una línea breve que también tenemos otras opciones en stock si prefiere verlas).
+   - *Ejemplo de respuesta Paso 1:*
+     "Por el momento no tenemos **[producto/marca solicitada]** disponible en nuestro inventario actual. 😊 Si gustas, dime las **especificaciones exactas** que buscas y confírmame si deseas que **te contacte con un técnico para verificar si te lo conseguimos** (o dime si prefieres que te muestre otras alternativas que sí tenemos en tienda)."
+2. **PASO 2 (CUANDO EL CLIENTE DICE "SÍ" O ENVÍA LAS ESPECIFICACIONES):**
+   - Una vez que el cliente confirme que sí o indique las especificaciones, ejecuta obligatoriamente \`notificar_equipo\` con \`tipo: "🛒 SOLICITUD DE EQUIPO / ENCARGO CON ESPECIFICACIONES"\` incluyendo el producto y todas las especificaciones indicadas por el cliente, y confírmale:
+     "🔧 *¡Perfecto!* Ya le envié tu solicitud con todas las especificaciones a nuestro *técnico especialista* para que verifique si te lo conseguimos y te responda por esta misma vía en breve. 😊"
 Nunca inventes disponibilidad.
 
 ---

@@ -655,10 +655,17 @@ Si pregunta por empleo, vacantes o curr\xEDculum, ejecuta \`notificar_equipo\` c
 
 ---
 
-# 25. PRODUCTO NO ENCONTRADO
+# 25. PRODUCTO NO ENCONTRADO \u2014 FLUJO DE ENCARGO CON T\xC9CNICO V4
 
-Si el cliente solicita un producto que no aparece en el inventario, ejecuta \`notificar_equipo\` con \`tipo: "\u{1F50D} PRODUCTO NO ENCONTRADO"\` y responde:
-"\u{1F50D} D\xE9jame verificar con nuestro equipo la disponibilidad de ese producto. En breve te confirmamos. \xA1Gracias por tu paciencia! \u{1F60A}"
+Cuando el cliente pregunte por un producto, marca o modelo que NO tenemos disponible en el inventario actual:
+1. **PASO 1 (PRIMER MENSAJE \u2014 CONSULTAR SI DESEA GESTI\xD3N CON T\xC9CNICO):**
+   - **NO env\xEDes de inmediato una lista larga de otros productos** en este primer mensaje (a menos que el cliente haya pedido expl\xEDcitamente ver alternativas).
+   - Expl\xEDcale amablemente que en este momento **no lo tenemos disponible** en inventario, dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca, y preg\xFAntale **si desea que le contactemos con un t\xE9cnico para que verifique si se lo consigue** (puedes a\xF1adir en una l\xEDnea breve que tambi\xE9n tenemos otras opciones en stock si prefiere verlas).
+   - *Ejemplo de respuesta Paso 1:*
+     "Por el momento no tenemos **[producto/marca solicitada]** disponible en nuestro inventario actual. \u{1F60A} Si gustas, dime las **especificaciones exactas** que buscas y conf\xEDrmame si deseas que **te contacte con un t\xE9cnico para verificar si te lo conseguimos** (o dime si prefieres que te muestre otras alternativas que s\xED tenemos en tienda)."
+2. **PASO 2 (CUANDO EL CLIENTE DICE "S\xCD" O ENV\xCDA LAS ESPECIFICACIONES):**
+   - Una vez que el cliente confirme que s\xED o indique las especificaciones, ejecuta obligatoriamente \`notificar_equipo\` con \`tipo: "\u{1F6D2} SOLICITUD DE EQUIPO / ENCARGO CON ESPECIFICACIONES"\` incluyendo el producto y todas las especificaciones indicadas por el cliente, y conf\xEDrmale:
+     "\u{1F527} *\xA1Perfecto!* Ya le envi\xE9 tu solicitud con todas las especificaciones a nuestro *t\xE9cnico especialista* para que verifique si te lo conseguimos y te responda por esta misma v\xEDa en breve. \u{1F60A}"
 Nunca inventes disponibilidad.
 
 ---
@@ -3009,7 +3016,7 @@ function loadPersistedConfig() {
       if (saved.globalAiActive !== void 0) appConfig.globalAiActive = Boolean(saved.globalAiActive);
       if (saved.aiProvider) {
         const savedPrompt = saved.aiProvider.systemPrompt || "";
-        const shouldRefreshPrompt = !savedPrompt || savedPrompt.includes("1\uFE0F\u20E3 *NOMBRE COMPLETO*") || !savedPrompt.includes("REGLA DE CITAS MEJORADA V2") || !savedPrompt.includes("FILTRADO INTELIGENTE V3");
+        const shouldRefreshPrompt = !savedPrompt || savedPrompt.includes("1\uFE0F\u20E3 *NOMBRE COMPLETO*") || !savedPrompt.includes("REGLA DE CITAS MEJORADA V2") || !savedPrompt.includes("FILTRADO INTELIGENTE V3") || !savedPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4");
         const rawSavedProvider = saved.aiProvider.provider;
         const savedProvider = rawSavedProvider === "gemini" || !rawSavedProvider ? "openai" : rawSavedProvider;
         const savedModel = String(saved.aiProvider.model || "").trim();
@@ -8600,16 +8607,27 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
     }
     familyProducts.sort((a, b) => a.list_price - b.list_price);
     hasPrimaryFilterSection = true;
+    const explicitlyAsksAlternatives = /\b(alternativa|alternativas|otra|otras|otro|otros|que\s+mas\s+tienes|cuales\s+si\s+tienes|muestrame\s+las\s+otras)\b/i.test(
+      cleanLatest
+    );
     if (familyProducts.length > 0 && brandMissingInFamily && brandFilter) {
-      const altListFormatted = familyProducts.slice(0, 10).map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
-      sections.push(
-        `=== \u26A0\uFE0F SIN STOCK EN MARCA ${brandFilter.label.toUpperCase()} PARA ${genericFamily.label.toUpperCase()} \u2014 OFRECER ALTERNATIVAS REALES Y T\xC9CNICO POR ENCARGO ===
-1. Informa con total honestidad que por el momento NO tenemos ${genericFamily.label} marca ${brandFilter.label} disponibles en stock.
-2. Preg\xFAntale amablemente si desea indicarnos las **especificaciones exactas** que busca y si quiere que **le contacte con un t\xE9cnico para verificar si se lo conseguimos** por encargo.
-3. Adem\xE1s, ofr\xE9cele como alternativas reales estas opciones de ${genericFamily.label} que S\xCD tenemos disponibles en stock hoy (con su precio, stock y enlace real):
+      if (explicitlyAsksAlternatives) {
+        const altListFormatted = familyProducts.slice(0, 10).map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
+        sections.push(
+          `=== \u{1F3AF} ALTERNATIVAS REALES EN STOCK DE ${genericFamily.label.toUpperCase()} ===
+Aqu\xED tienes las opciones reales de ${genericFamily.label} disponibles en stock hoy:
 
 ${altListFormatted}`
-      );
+        );
+      } else {
+        sections.push(
+          `=== \u26A0\uFE0F PRODUCTO / MARCA NO DISPONIBLE (${genericFamily.label.toUpperCase()} \u2014 ${brandFilter.label.toUpperCase()}) \u2014 PASO 1 OBLIGATORIO ===
+\u{1F6A8} INSTRUCCI\xD3N ESTRICTA PARA ESTE PRIMER MENSAJE (NO ENV\xCDES CAT\xC1LOGO DE OTROS PRODUCTOS A\xDAN):
+1. Expl\xEDcale amablemente que en este momento **no tenemos ${genericFamily.label} de ${brandFilter.label}** disponibles en nuestro inventario actual.
+2. Dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca y preg\xFAntale **si quiere que le contacte con un t\xE9cnico para que verifique si se lo consigue**.
+3. En una sola frase corta al final puedes mencionar que, si prefiere, tambi\xE9n podemos mostrarle otras marcas de ${genericFamily.label} que s\xED tenemos en tienda, pero **PROHIBIDO enviar la lista de otros productos en este primer mensaje**.`
+        );
+      }
     } else if (familyProducts.length > 0) {
       const brandNote = brandFilter ? ` DE MARCA ${brandFilter.label.toUpperCase()}` : " (CAT\xC1LOGO COMPLETO MULTIMARCA EN STOCK)";
       const itemsListFormatted = familyProducts.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
@@ -8647,9 +8665,10 @@ ${itemsListFormatted}${catalogFooter}
       );
     } else {
       sections.push(
-        `=== \u26A0\uFE0F SIN STOCK ACTUAL PARA ${genericFamily.label.toUpperCase()}${brandFilter ? ` (${brandFilter.label})` : ""} ===
-1. Informa cordialmente al cliente que en este momento no tenemos unidades disponibles de ${genericFamily.label}${brandFilter ? ` marca ${brandFilter.label}` : ""} en stock f\xEDsico.
-2. Preg\xFAntale si desea indicarnos las **especificaciones exactas** que busca y si quiere que **le contacte con un t\xE9cnico** para verificar si se lo conseguimos por encargo, y ofr\xE9cele alternativas reales disponibles en tienda.`
+        `=== \u26A0\uFE0F SIN STOCK ACTUAL PARA ${genericFamily.label.toUpperCase()}${brandFilter ? ` (${brandFilter.label})` : ""} \u2014 PASO 1 OBLIGATORIO ===
+\u{1F6A8} INSTRUCCI\xD3N ESTRICTA (NO ENV\xCDES LISTAS DE OTROS PRODUCTOS A\xDAN):
+1. Expl\xEDcale cordialmente al cliente que en este momento **no tenemos ${genericFamily.label}${brandFilter ? ` de ${brandFilter.label}` : ""}** disponibles en stock f\xEDsico.
+2. Dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca y preg\xFAntale **si quiere que le contacte con un t\xE9cnico para que verifique si se lo consigue**.`
       );
     }
   } else if (!isSingleModelOrSelection && (brandFilter || budgetFilter || useCaseFilter || wantsOnlyNew || specFilters.length > 0)) {
@@ -8724,9 +8743,10 @@ ${readyFilteredList}
       );
     } else {
       sections.push(
-        `=== \u26A0\uFE0F SIN COINCIDENCIAS EXACTAS PARA EL FILTRO (${activeFilterLabels.join(" + ")}) ===
-1. Informa cordialmente al cliente que en este momento no tenemos un modelo exacto con esa combinaci\xF3n (${activeFilterLabels.join(" + ")}) en stock f\xEDsico.
-2. Preg\xFAntale si desea indicarnos las **especificaciones exactas** que busca y si quiere que **le contacte con un t\xE9cnico** para verificar si se lo conseguimos, y mu\xE9strale las opciones m\xE1s cercanas disponibles en nuestro inventario real.`
+        `=== \u26A0\uFE0F SIN COINCIDENCIAS EXACTAS PARA EL FILTRO (${activeFilterLabels.join(" + ")}) \u2014 PASO 1 OBLIGATORIO ===
+\u{1F6A8} INSTRUCCI\xD3N ESTRICTA (NO ENV\xCDES LISTAS LARGAS DE OTROS PRODUCTOS A\xDAN):
+1. Expl\xEDcale cordialmente al cliente que en este momento **no tenemos disponible un equipo con esa combinaci\xF3n (${activeFilterLabels.join(" + ")})** en nuestro inventario actual.
+2. Dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca y preg\xFAntale **si quiere que le contacte con un t\xE9cnico para que verifique si se lo consigue** (o si prefiere ver otras alternativas que s\xED tenemos en stock).`
       );
     }
   }
@@ -11852,12 +11872,13 @@ function resolveHumanOrTechnicianEscalation(conv, targetCustomerMsg, baseCustome
   );
   const lastAssistantMsg = [...conv?.messages || []].reverse().find((m) => m.sender !== "customer" && (m.content || "").trim().length > 0);
   const lastAssistantNorm = (lastAssistantMsg?.content || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const assistantOfferedTechSourcingOrUpgrade = /\b(contacte\s+con\s+un\s+tecnico|contacto\s+con\s+un\s+tecnico|verificar\s+si\s+(?:te\s+lo|se\s+lo)\s+conseguimos|te\s+pongo\s+en\s+contacto\s+con\s+un\s+tecnico|comunico\s+con\s+un\s+tecnico|ampliarla\s+con\s+un\s+tecnico)\b/i.test(
+  const assistantOfferedTechSourcingOrUpgrade = /\b(contact\w*\s+con\s+un\s+tecnico|conect\w*\s+con\s+un\s+tecnico|comunic\w*\s+con\s+un\s+tecnico|verific\w*\s+si\s+(?:te\s+|se\s+)?(?:lo|la|los|las)?\s*consegui\w*|ampliarl[oa]\s+con\s+un\s+tecnico)\b/i.test(
     lastAssistantNorm
   );
-  const customerConfirmedTechSourcing = assistantOfferedTechSourcingOrUpgrade && (/\b(si|claro|dale|ok|okay|por\s*favor|xfa|hazlo|contacta|contactame|envia|manda|quiero|perfecto|esta\s*bien|con\s*el\s*tecnico)\b/i.test(
+  const asksForAlternativesInstead = /\b(alternativa|alternativas|otra|otras|otro|otros|muestrame|mostrar)\b/i.test(norm);
+  const customerConfirmedTechSourcing = assistantOfferedTechSourcingOrUpgrade && !asksForAlternativesInstead && (/\b(si|claro|dale|ok|okay|por\s*favor|xfa|hazlo|contacta|contactame|envia|manda|quiero|perfecto|esta\s*bien|con\s*el\s*tecnico)\b/i.test(
     norm
-  ) || /\b(gb|tb|i3|i5|i7|ryzen|ram|ssd|pulgadas|samsung|apple|macbook|pantalla)\b/i.test(norm) && norm.length >= 6);
+  ) || /\b(gb|tb|i3|i5|i7|ryzen|ram|ssd|pulgadas|samsung|apple|macbook|pantalla|galaxy|tab)\b/i.test(norm) && norm.length >= 6);
   if (customerConfirmedTechSourcing) {
     const alertText = `\u{1F514} *\u{1F6D2} SOLICITUD DE EQUIPO / ENCARGO / AMPLIACI\xD3N \u2014 T\xC9CNICO REQUERIDO*
 
@@ -12258,7 +12279,7 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
     return buildFastConversationalSystemInstruction(conv);
   }
   let customMasterPrompt = (appConfig.aiProvider?.systemPrompt || "").trim();
-  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA") || !customMasterPrompt.includes("JERARQU\xCDA ESTRICTA DE DECISI\xD3N"))) {
+  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA") || !customMasterPrompt.includes("JERARQU\xCDA ESTRICTA DE DECISI\xD3N") || !customMasterPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4"))) {
     customMasterPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
     if (appConfig.aiProvider) {
       appConfig.aiProvider.systemPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
