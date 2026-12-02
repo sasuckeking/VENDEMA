@@ -8475,6 +8475,13 @@ function detectRequestedSpecs(text) {
   }
   return specs;
 }
+function isAdvisoryOrComparisonQuestion(text) {
+  if (!text) return false;
+  const norm = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /\b(que\s+diferencia|diferencia\s+entre|en\s+que\s+se\s+diferencian|cual\s+es\s+mejor|cual\s+me\s+conviene|que\s+significa|para\s+que\s+sirve|ventajas?\s+de|desventajas?\s+de|comparar|comparacion|versus|\bvs\.?)\b/i.test(
+    norm
+  );
+}
 function getRelevantProductsHighlight(latestQueryText, fullContextText = "", recentConversationText = "") {
   if (!latestQueryText && !fullContextText && !recentConversationText || products.length === 0) return "";
   const userOnlyLatest = normalizePhoneticProductText(
@@ -8482,6 +8489,9 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
   );
   const cleanLatest = userOnlyLatest.toLowerCase();
   if (isSimpleConversationalMessage(cleanLatest)) {
+    return "";
+  }
+  if (isAdvisoryOrComparisonQuestion(cleanLatest)) {
     return "";
   }
   if (isRepairOrWorkshopMessage(cleanLatest)) {
@@ -11900,6 +11910,9 @@ function resolveDirectProductSelectionOrDiscountReply(conv, targetCustomerMsg, b
       return null;
     }
   }
+  if (isAdvisoryOrComparisonQuestion(cleanUserText) && !qText) {
+    return null;
+  }
   const wantsDiscount = isDiscountInquiry(cleanUserText) || Boolean(qText) && isPointerBump && isDiscountInquiry(qText);
   const resolved = resolveCatalogItemAndModelReference(
     conv,
@@ -12117,7 +12130,7 @@ function resolveDirectCatalogReply(rawText, conv, hasQuote = false) {
   if (isCustomerSellingOrStoreBuyingQuery(cleaned)) {
     return null;
   }
-  if (isSimpleConversationalMessage(cleaned)) {
+  if (isSimpleConversationalMessage(cleaned) || isAdvisoryOrComparisonQuestion(cleaned)) {
     return null;
   }
   if (/\b(apartar|ap[aá]rtame|lo\s*quiero|la\s*quiero|me\s*llevo|comprar|hacer\s*pedido|mi\s*direcci[oó]n|env[ií]amelo|m[aá]ndamelo|calle|sector|avenida|residencial|urbanizaci[oó]n|contra\s*entrega|ya\s*transfer[ií]|comprobante)\b/i.test(
@@ -13188,7 +13201,7 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
     const isUseCaseRecommendationQuery = /\b(oficina|diseno|arquitectura|ingenier|programacion|gaming|juego|juegos|universidad|estudio|estudiantes|trabajo|contabilidad|algunos de los modelos|me funcionen|para mi|recomend|cual me recomiendas|cual es mejor|presupuesto|economica|barata|baratas)\b/i.test(
       normalizedForIntent
     );
-    const isGenericCategoryInquiry = !storeAnswer && !hasQuote && !isStatusReply && !isRepairOrPickupQuery && !isQuotationOrBuyQuery && !isUseCaseRecommendationQuery && !directSelectionOrDiscount && !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) && !isDiscountInquiry(baseCustomerText) && !isPositionalOrNumberSelection(baseCustomerText) && !hasSpecificModelCodeInText(baseCustomerText) && (targetCustomerMsg.type !== "audio" || Boolean(targetCustomerMsg.transcription)) && targetCustomerMsg.type !== "image" && targetCustomerMsg.type !== "video" && (Boolean(genericFamily) || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
+    const isGenericCategoryInquiry = !storeAnswer && !hasQuote && !isStatusReply && !isRepairOrPickupQuery && !isQuotationOrBuyQuery && !isUseCaseRecommendationQuery && !directSelectionOrDiscount && !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) && !isAdvisoryOrComparisonQuestion(baseCustomerText) && !isDiscountInquiry(baseCustomerText) && !isPositionalOrNumberSelection(baseCustomerText) && !hasSpecificModelCodeInText(baseCustomerText) && (targetCustomerMsg.type !== "audio" || Boolean(targetCustomerMsg.transcription)) && targetCustomerMsg.type !== "image" && targetCustomerMsg.type !== "video" && (Boolean(genericFamily) || detectRequestedSpecs(baseCustomerText).length > 0 || /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
       normalizedForIntent
     ));
     const isGeneralOfferQuery = isGeneralStoreOfferOrCategoriesQuery(baseCustomerText);

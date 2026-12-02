@@ -7879,6 +7879,17 @@ function detectRequestedSpecs(text: string): Array<{ label: string; matcher: (p:
   return specs;
 }
 
+function isAdvisoryOrComparisonQuestion(text: string): boolean {
+  if (!text) return false;
+  const norm = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return /\b(que\s+diferencia|diferencia\s+entre|en\s+que\s+se\s+diferencian|cual\s+es\s+mejor|cual\s+me\s+conviene|que\s+significa|para\s+que\s+sirve|ventajas?\s+de|desventajas?\s+de|comparar|comparacion|versus|\bvs\.?)\b/i.test(
+    norm
+  );
+}
+
 function getRelevantProductsHighlight(
   latestQueryText: string,
   fullContextText = '',
@@ -7902,6 +7913,11 @@ function getRelevantProductsHighlight(
 
   // Pure greeting or courtesy guard: NEVER search or inject catalog for simple greetings
   if (isSimpleConversationalMessage(cleanLatest)) {
+    return '';
+  }
+
+  // Advisory or comparison question guard ("¿Qué diferencia hay entre un i5 y un i7?", "¿Cuál es mejor?"): let AI explain instead of dumping catalog
+  if (isAdvisoryOrComparisonQuestion(cleanLatest)) {
     return '';
   }
 
@@ -11804,6 +11820,11 @@ function resolveDirectProductSelectionOrDiscountReply(
     }
   }
 
+  // Never intercept advisory/comparison questions ("¿Qué diferencia hay entre un i5 y un i7?") as single-product selection
+  if (isAdvisoryOrComparisonQuestion(cleanUserText) && !qText) {
+    return null;
+  }
+
   const wantsDiscount =
     isDiscountInquiry(cleanUserText) ||
     (Boolean(qText) && isPointerBump && isDiscountInquiry(qText));
@@ -12057,8 +12078,8 @@ function resolveDirectCatalogReply(rawText: string, conv?: Conversation, hasQuot
     return null;
   }
 
-  // Do not intercept simple greetings or courtesies
-  if (isSimpleConversationalMessage(cleaned)) {
+  // Do not intercept simple greetings, courtesies, or advisory/comparison questions
+  if (isSimpleConversationalMessage(cleaned) || isAdvisoryOrComparisonQuestion(cleaned)) {
     return null;
   }
 
@@ -13493,6 +13514,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       !isUseCaseRecommendationQuery &&
       !directSelectionOrDiscount &&
       !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) &&
+      !isAdvisoryOrComparisonQuestion(baseCustomerText) &&
       !isDiscountInquiry(baseCustomerText) &&
       !isPositionalOrNumberSelection(baseCustomerText) &&
       !hasSpecificModelCodeInText(baseCustomerText) &&
