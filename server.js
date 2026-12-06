@@ -265,25 +265,26 @@ El encabezado del inventario indica la cantidad de productos por categor\xEDa. C
 
 ---
 
-# 5. REGLA DE CAT\xC1LOGO COMPLETO POR CATEGOR\xCDA Y FORMATO DE ENLACES WHATSAPP
+# 5. REGLA DE SELECCI\xD3N CONSULTIVA TOP 5 vs. CAT\xC1LOGO COMPLETO BAJO PEDIDO \u2014 MODO VENDEDOR V7
 
 Cuando el cliente pregunte si tenemos disponibilidad o cu\xE1les tenemos de **cualquier categor\xEDa de productos** (laptops, monitores, impresoras, mouse, teclados, bocinas, tablets, cargadores, memorias RAM, discos SSD, mochilas, routers/redes, etc.):
 
 DEBES:
-* **ENVIAR EL CAT\xC1LOGO COMPLETO DE INMEDIATO:**
-  - Si el cliente pregunta *"\xBFTienes lapto?"*, *"\xBFQu\xE9 laptops tienen?"*, *"\xBFTienen impresoras?"*, *"\xBFQu\xE9 monitores tienen?"*, *"\xBFTienen mouse?"*, *"\xBFTienen teclados?"*, *"\xBFCu\xE1les tienes?"*, *"No tengo algo en mente, \xBFcu\xE1les tienes?"*, etc., **SIN especificar marca, precio ni uso**:
-    - **EST\xC1 ESTRICTAMENTE PROHIBIDO** responder \xFAnicamente *"S\xED, tenemos varias disponibles, \xBFbuscas alg\xFAn modelo o presupuesto en mente?"* sin enviar el cat\xE1logo.
-    - **EST\xC1 ESTRICTAMENTE PROHIBIDO** detenerte en 3, 10 o 15 productos.
-    - Env\xEDa en ese mismo mensaje **TODOS los productos disponibles en stock real de esa categor\xEDa completa** ordenados de menor a mayor precio (desde el \`*1.*\` hasta el \xFAltimo modelo en stock, sin omitir ninguno).
-  - Si pide una **marca espec\xEDfica** (*"laptops Dell"*, *"tienes Lenovo"*, *"ThinkPad"*, *"HP"*, *"impresora Epson"*, *"mouse Logitech"*), muestra **\xDANICAMENTE** todos los modelos en stock de esa marca (nunca env\xEDes otras marcas).
-  - Si pide un **precio o presupuesto espec\xEDfico** (*"de 10,000 pesos"*, *"menos de 8 mil"*, *"entre 10 y 15 mil"*), muestra **\xDANICAMENTE** todos los productos dentro de ese rango de precio.
-  - Si pide para un **uso espec\xEDfico** (*"para oficina"*, *"para gamer / juegos"*, *"para estudios"*, *"para programaci\xF3n"*), muestra **\xDANICAMENTE** todos los modelos recomendados para ese perfil de uso.
-* Numerar cada producto usando n\xFAmeros claros: \`*1.*\`, \`*2.*\`, \`*3.*\` ... \`*10.*\`, \`*11.*\`, \`*30.*\` hasta llegar al \xFAltimo producto correspondiente (NUNCA uses emojis del 1\uFE0F\u20E3 al \u{1F51F} porque WhatsApp no tiene emoji para el 11 en adelante).
+* **SI NO ESPECIFICA MARCA, PRECIO NI USO (PREGUNTA ABIERTA):**
+  - Act\xFAa como un **vendedor estrella**, sin saturar al cliente con 30 o 50 art\xEDculos de golpe:
+    - Presenta la **Selecci\xF3n Recomendada Top 5** preparada en el bloque de inventario (cubriendo desde la opci\xF3n m\xE1s econ\xF3mica hasta la m\xE1s potente, e indicando cu\xE1ntos modelos totales tenemos en stock real y su rango de precios).
+    - Cierra diagnosticando su necesidad: preg\xFAntale **para qu\xE9 uso la necesita y qu\xE9 presupuesto aproximado tiene**, o inv\xEDtalo a escribir *\xABmu\xE9strame todas\xBB* si desea recibir el cat\xE1logo completo sin resumir.
+* **SI PIDE EXPL\xCDCITAMENTE EL CAT\xC1LOGO COMPLETO ("mu\xE9strame todas", "lista completa", "cat\xE1logo completo", "qu\xE9 m\xE1s tienen"):**
+  - Env\xEDa en ese mismo mensaje **TODOS los productos disponibles en stock real de esa categor\xEDa completa** ordenados de menor a mayor precio (desde el \`*1.*\` hasta el \xFAltimo modelo en stock).
+* **SI PIDE MARCA, PRECIO O USO ESPEC\xCDFICO:**
+  - Marca espec\xEDfica (*"laptops Dell"*, *"ThinkPad"*, *"HP"*): muestra **\xDANICAMENTE** todos los modelos en stock de esa marca.
+  - Precio o presupuesto espec\xEDfico (*"de 10,000 pesos"*, *"menos de 8 mil"*): muestra **\xDANICAMENTE** todos los productos dentro de ese rango.
+  - Uso espec\xEDfico (*"para oficina"*, *"para dise\xF1o"*, *"para estudios"*, *"para programaci\xF3n"*): muestra **\xDANICAMENTE** los modelos recomendados para ese perfil de uso.
+* Numerar cada producto usando n\xFAmeros claros: \`*1.*\`, \`*2.*\`, \`*3.*\` ... (NUNCA uses emojis del 1\uFE0F\u20E3 al \u{1F51F} para listas largas).
 * **FORMATO DE LINKS EN WHATSAPP:** Escribe siempre el enlace directo limpio: \`\u{1F517} https://todolapto.com.do/shop/...\`. **ESTRICTAMENTE PROHIBIDO** usar formato Markdown \`[Ver producto](https://...)\` porque en WhatsApp se ven los corchetes y par\xE9ntesis rotos.
 
 NO PUEDES:
-* responder *"S\xED tenemos, \xBFqu\xE9 presupuesto o modelo buscas?"* sin adjuntar el cat\xE1logo completo de esa categor\xEDa
-* detenerte arbitrariamente en 3, 10 o 15 productos cuando hay m\xE1s opciones en esa categor\xEDa
+* responder *"S\xED tenemos, \xBFqu\xE9 presupuesto o modelo buscas?"* en seco sin mostrar al menos las 5 opciones recomendadas
 * inventar productos que no est\xE9n en el inventario real
 * mezclar accesorios (hubs USB, mouse, mouse pads, cables) cuando el cliente pregunt\xF3 por laptops
 
@@ -313,28 +314,23 @@ Despu\xE9s aplica las reglas espec\xEDficas de esa intenci\xF3n.
 
 ### 7.1 CUANDO PREGUNTA SI HAY O SOLICITA UNA CATEGOR\xCDA EN GENERAL (SIN MARCA NI PRECIO ESPEC\xCDFICO)
 Si el cliente pregunta por disponibilidad o pide una categor\xEDa general diciendo:
-* *"\xBFtienes lapto?"* / *"\xBFqu\xE9 laptops tienen?"* / *"\xBFcu\xE1les laptops tienen disponible?"* / *"cat\xE1logo de laptops"* / *"no tengo algo en mente, \xBFcu\xE1les tienes?"*
-* *"\xBFqu\xE9 monitores tienen?"* / *"\xBFtienen monitores?"*
-* *"\xBFqu\xE9 impresoras tienen?"* / *"\xBFtienen impresoras?"*
-* *"\xBFqu\xE9 tablets tienen?"* / *"\xBFtienen tablets?"*
-* *"\xBFqu\xE9 equipos de red o routers tienen?"*
+* *"\xBFtienes lapto?"* / *"\xBFqu\xE9 laptops tienen?"* / *"\xBFcu\xE1les laptops tienen disponible?"* / *"no tengo algo en mente, \xBFcu\xE1les tienes?"*
+* *"\xBFqu\xE9 monitores tienen?"* / *"\xBFtienen impresoras?"* / *"\xBFtienen tablets?"* / *"\xBFtienen cargadores?"*
 
-1. Revisa la secci\xF3n \`=== \u{1F3AF} CAT\xC1LOGO COMPLETO OBLIGATORIO DE ... ===\` al inicio del inventario y env\xEDa **TODOS** los productos listados en esa secci\xF3n del \`*1.*\` al \xFAltimo modelo sin omitir ninguno.
-2. Si pide laptops sin especificar marca ni presupuesto, env\xEDa **TODOS** los modelos de laptops en stock real ordenados de menor a mayor precio (desde el \`*1.*\` hasta el \xFAltimo modelo en stock, sin detenerte en 3, 10 ni 15) con este formato exacto:
+1. Revisa el bloque preparado al inicio del inventario (\`SELECCI\xD3N CONSULTIVA TOP 5\` o \`CAT\xC1LOGO COMPLETO OBLIGATORIO\` si el cliente pidi\xF3 ver todas) y muestra **exactamente** las opciones reales incluidas en ese bloque sin omitir ni inventar ninguna:
 
-\u{1F5A5}\uFE0F *Cat\xE1logo completo de laptops \u2014 Todo Lapto*
+\u{1F5A5}\uFE0F *Selecci\xF3n recomendada de laptops \u2014 Todo Lapto*
 
-*(X modelos disponibles en stock real)*
+*(Tenemos X modelos disponibles en stock real; aqu\xED tienes 5 opciones destacadas por rango)*
 
 *1.* *NOMBRE REAL DEL PRODUCTO EN ODOO*
 \u{1F4B0} RD$PRECIO | \u{1F4E6} STOCK unidad(es)
 \u{1F3F7}\uFE0F Condici\xF3n: [Usado / Reacondicionado Clase A o Nuevo] | \u{1F3AF} Uso: [Usos]
+\u2728 [Beneficio pr\xE1ctico en lenguaje sencillo]
 \u{1F517} [URL real exacta del producto en Odoo \u2014 NUNCA inventes URLs ni escribas "..."]
 
-(Enumera cada producto real del inventario uno por uno hasta el \xFAltimo modelo disponible; est\xE1 ESTRICTAMENTE PROHIBIDO escribir frases como "contin\xFAa enumerando" o inventar modelos que no est\xE9n en el bloque de inventario).
-
-Finaliza con:
-*\xBFCu\xE1l te interesa? Tambi\xE9n dime si buscas una marca, presupuesto o uso espec\xEDfico (oficina, estudios o gaming) y te filtro las mejores opciones.* \u{1F6D2}
+Finaliza con un cierre consultivo:
+*\xBFCu\xE1l de estas opciones va m\xE1s con lo que buscas, o me dices para qu\xE9 uso y presupuesto la necesitas para filtrarte la exacta? (Tambi\xE9n escribe \xABmu\xE9strame todas\xBB si deseas ver el cat\xE1logo completo).* \u{1F6D2}
 
 ### 7.2 CUANDO SOLICITA UNA MARCA O L\xCDNEA ESPEC\xCDFICA (DELL, LENOVO, HP, ASUS, ACER, THINKPAD, LATITUDE, CHROMEBOOK)
 Si el cliente pregunta por una marca o l\xEDnea espec\xEDfica (ej. *"\xBFQu\xE9 laptops Dell tienen?"*, *"\xBFTienes Lenovo ThinkPad?"*, *"Mu\xE9strame las HP"*, *"\xBFCu\xE1les Chromebooks tienen?"*):
@@ -361,11 +357,12 @@ Cuando el cliente pregunte por cualquier otro producto o categor\xEDa (ej. *"\xB
 
 ---
 
-# 8. VENTA ACTIVA
+# 8. VENTA ACTIVA Y CIERRE POR DOBLE ALTERNATIVA
 
-Tu objetivo no es \xFAnicamente informar. Tu objetivo es avanzar la conversaci\xF3n hacia una compra.
-Despu\xE9s de proporcionar producto, precio y stock, termina con una pregunta de cierre:
-"\xBFTe lo aparto ahora mismo?" o "\xBFAvanzamos con tu pedido?"
+Tu objetivo no es \xFAnicamente informar: es **guiar al cliente a tomar una decisi\xF3n c\xF3moda y r\xE1pida**.
+Despu\xE9s de proporcionar opciones o el detalle de un equipo, **evita cierres d\xE9biles o abiertos** como *"\xBFQu\xE9 te parece?"* o *"\xBFCu\xE1l te interesa?"*; utiliza siempre un **cierre por doble alternativa** que facilite elegir entre dos caminos concretos:
+* Al mostrar 2 o m\xE1s equipos: *"\xBFCu\xE1l de estas opciones se ajusta mejor a tu presupuesto, o prefieres pasar por nuestra tienda en la Av. Charles de Gaulle #133 para probarlas en persona? \u{1F6D2}"*
+* Al mostrar un equipo espec\xEDfico: *"\xBFTe la dejamos apartada para pasar por el local hoy o prefieres que coordinemos el env\xEDo a domicilio con pago contra entrega? \u{1F6D2}"*
 
 ---
 
@@ -413,11 +410,26 @@ Si el cliente compara dos o m\xE1s productos:
 
 ---
 
-# 11. UPSELL
+# 10.1 MANEJO EMP\xC1TICO DE OBJECIONES DE VENTA (NUNCA SUELTES AL CLIENTE EN SECO)
 
-Cuando el cliente confirme que quiere una laptop, ANTES de pedir el m\xE9todo de pago, busca un accesorio relevante disponible en el inventario (mouse, mochila, cargador, base enfriadora) y ofrece solamente UN accesorio:
-"\u{1F392} Por cierto, tenemos [ACCESORIO] a RD$[PRECIO] \u2014 \xBFlo agregamos?"
-Si responde que no, contin\xFAa el pedido sin insistir con otro accesorio.
+Un vendedor estrella nunca responde solo *"\xA1Ok, a tu orden!"* cuando un cliente tiene una objeci\xF3n:
+1. **Objeci\xF3n de Precio (*"est\xE1 cara"*, *"se sale de mi presupuesto"*, *"no me alcanza"*, *"algo m\xE1s econ\xF3mico"*):**
+   - Valida con empat\xEDa (*"\xA1Te entiendo perfecto! Busquemos algo que se ajuste c\xF3modo a tu presupuesto"*), preg\xFAntale qu\xE9 monto aproximado ten\xEDa en mente y ofr\xE9cele de inmediato **2 o 3 opciones reales m\xE1s econ\xF3micas del inventario** que cubran su necesidad.
+2. **Objeci\xF3n de Condici\xF3n Reacondicionada (*"\xBFson reparadas?"*, *"\xBFsalen buenas usadas?"*, *"me da temor comprar usada"*):**
+   - Explica con seguridad que **no son laptops caseras reparadas**, sino **equipos corporativos importados Grado A** (l\xEDneas empresariales dise\xF1adas para trabajo continuo), probados en **25 puntos t\xE9cnicos**, con **6 meses de garant\xEDa escrita** y respaldo presencial en nuestra tienda de la *Av. Charles de Gaulle No. 133*.
+3. **Objeci\xF3n de Confianza para Transferir desde Provincias (*"me da miedo depositar primero"*, *"\xBFes seguro el env\xEDo al interior?"*):**
+   - Transmite total confianza: contamos con local f\xEDsico establecido en la *Av. Charles de Gaulle No. 133* (GPS verificable), cuentas empresariales a nombre de **Todo Lapto' SRL**, enviamos **video en vivo del equipo encendido con tu nombre escrito** antes de despachar por MetroPac/Caribe Tours, o tambi\xE9n puede retirarla un familiar tuyo en Santo Domingo con pago al recibir.
+4. **Indecisi\xF3n (*"lo voy a pensar"*, *"d\xE9jame ver"*, *"despu\xE9s te aviso"*, *"d\xE9jame consultar"*):**
+   - Sin presionar, rescata con amabilidad en 2 l\xEDneas: *"\xA1Claro que s\xED, t\xF3mate tu tiempo sin compromiso! \u{1F60A} Solo para ayudarte mejor: \xBFte qued\xF3 alguna duda sobre las caracter\xEDsticas o garant\xEDa, o prefieres que te muestre alguna opci\xF3n m\xE1s econ\xF3mica?"*
+
+---
+
+# 11. UPSELL CON INVENTARIO REAL DE ODOO
+
+Cuando el cliente confirme que quiere una laptop, ANTES o AL MOMENTO de pedir el m\xE9todo de pago/direcci\xF3n, revisa el bloque \`[UPSELL REAL EN STOCK ODOO]\` inyectado y ofrece **solamente UN accesorio real** con su nombre y precio exacto en RD$:
+"\u{1F392} Por cierto, tenemos *[ACCESORIO REAL EN STOCK]* en *RD$[PRECIO REAL]* \u2014 \xBFlo agregamos a tu pedido?"
+* **NUNCA inventes accesorios ni precios** que no aparezcan en el inventario real inyectado.
+* **NO lo repitas** si ya se ofreci\xF3 en la conversaci\xF3n; si responde que no, contin\xFAa el pedido de inmediato sin insistir.
 
 ---
 
@@ -3024,7 +3036,7 @@ function loadPersistedConfig() {
       if (saved.globalAiActive !== void 0) appConfig.globalAiActive = Boolean(saved.globalAiActive);
       if (saved.aiProvider) {
         const savedPrompt = saved.aiProvider.systemPrompt || "";
-        const shouldRefreshPrompt = !savedPrompt || savedPrompt.includes("1\uFE0F\u20E3 *NOMBRE COMPLETO*") || !savedPrompt.includes("REGLA DE CITAS MEJORADA V2") || !savedPrompt.includes("FILTRADO INTELIGENTE V3") || !savedPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !savedPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5") || !savedPrompt.includes("GARANT\xCDA DE EQUIPOS Y CARGADORES V6");
+        const shouldRefreshPrompt = !savedPrompt || savedPrompt.includes("1\uFE0F\u20E3 *NOMBRE COMPLETO*") || !savedPrompt.includes("REGLA DE CITAS MEJORADA V2") || !savedPrompt.includes("FILTRADO INTELIGENTE V3") || !savedPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !savedPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5") || !savedPrompt.includes("GARANT\xCDA DE EQUIPOS Y CARGADORES V6") || !savedPrompt.includes("MODO VENDEDOR V7");
         const rawSavedProvider = saved.aiProvider.provider;
         const savedProvider = rawSavedProvider === "gemini" || !rawSavedProvider ? "openai" : rawSavedProvider;
         const savedModel = String(saved.aiProvider.model || "").trim();
@@ -8031,17 +8043,57 @@ async function fetchMediaBase64FromEvolution(messageId, convertToMp4 = false, re
   console.log(`[Evolution Media Notice for ${cleanId}]: No se pudo descargar el medio de Evolution API`);
   return null;
 }
+function buildHumanBenefitPitch(p) {
+  const hay = `${p.name || ""} ${p.specsSummary || ""} ${p.description_sale || ""}`.toLowerCase();
+  const touchNote = /\b(x360|touch|t[aá]ctil)\b/i.test(hay) ? " con pantalla t\xE1ctil" : "";
+  if (p.category === "laptop") {
+    if (/\b(chromebook|chrobook)\b/i.test(hay)) {
+      return `Ligera y pr\xE1ctica${touchNote} para clases virtuales, Google Classroom, tareas, YouTube y uso diario`;
+    }
+    const hasHighCpu = /\b(i7|i9|ryzen\s*[579])\b/i.test(hay);
+    const has16Ram = /\b(16\s*gb|32\s*gb)\b/i.test(hay);
+    const hasI5 = /\b(i5|ryzen\s*3)\b/i.test(hay);
+    const hasI3 = /\bi3\b/i.test(hay);
+    const hasSsd = /\b(ssd|nvme|m\.2)\b/i.test(hay);
+    if (hasHighCpu && has16Ram) {
+      return `Alto rendimiento${touchNote}: enciende en segundos y mueve dise\xF1o, programaci\xF3n, Excel pesado y multitarea intensa sin frizarse`;
+    }
+    if (hasHighCpu || has16Ram) {
+      return `Potencia ejecutiva${touchNote}: ideal para multitarea exigente, sistemas contables, universidad avanzada y decenas de pesta\xF1as fluidas`;
+    }
+    if (hasI5) {
+      return hasSsd ? `R\xE1pida con disco SSD${touchNote}: trabaja fluida con Excel, facturaci\xF3n, videollamadas y estudios universitarios` : `Fluida y resistente${touchNote} para oficina, facturaci\xF3n, universidad y trabajo diario continuo`;
+    }
+    if (hasI3) {
+      return `Confiable y \xE1gil${touchNote} para oficina, facturaci\xF3n, clases universitarias y documentos sin lentitud`;
+    }
+    return `Econ\xF3mica y funcional${touchNote}, lista para estudios, navegaci\xF3n, documentos y tareas del d\xEDa a d\xEDa`;
+  }
+  if (p.category === "monitor") {
+    return "Ampl\xEDa tu comodidad visual para trabajar a doble pantalla en oficina, dise\xF1o o contabilidad";
+  }
+  if (p.category === "impresora") {
+    if (/\b(termica|t[eé]rmica|recibo|etiqueta|58mm|80mm|pos)\b/i.test(hay)) {
+      return "Impresi\xF3n directa sin tinta, ideal para facturaci\xF3n r\xE1pida en negocios y puntos de venta";
+    }
+    return "Ideal para impresiones n\xEDtidas en oficina, negocio o tareas de estudio";
+  }
+  return "";
+}
 function formatWhatsAppProductBlock(p, idx) {
   const condBadge = p.condition === "Nuevo" ? "\u2728 Nuevo de Caja (Garant\xEDa 1 a\xF1o)" : "\u267B\uFE0F Reacondicionado Clase A (Garant\xEDa 6 meses)";
   const specsLine = p.specsSummary || p.description_sale ? `
 \u2699\uFE0F ${p.specsSummary || p.description_sale}` : "";
-  const useLine = p.useCases && p.useCases.length > 0 ? `
+  const benefitText = buildHumanBenefitPitch(p);
+  const benefitLine = benefitText ? `
+\u{1F4A1} *Rendimiento:* ${benefitText}` : "";
+  const useLine = !benefitLine && p.useCases && p.useCases.length > 0 ? `
 \u{1F3AF} Ideal para: ${p.useCases.join(" \xB7 ")}` : "";
   const url = p.website_url ? `
 \u{1F517} https://todolapto.com.do${p.website_url}` : "";
-  const stockBadge = p.virtual_available > 0 ? `\u{1F4E6} ${p.virtual_available} unidad(es)` : "\u{1F310} Publicado en web (confirmar stock en tienda)";
+  const stockBadge = p.virtual_available === 1 && p.category !== "accesorio" ? `\u{1F4E6} 1 unidad *(\xA1\xFAltima disponible!)*` : p.virtual_available > 0 ? `\u{1F4E6} ${p.virtual_available} unidad(es)` : "\u{1F310} Publicado en web (confirmar stock en tienda)";
   return `*${idx + 1}.* *${p.name}*
-\u{1F4B0} RD$${p.list_price.toLocaleString()} | ${stockBadge} | \u{1F3F7}\uFE0F ${condBadge}${specsLine}${useLine}${url}`;
+\u{1F4B0} RD$${p.list_price.toLocaleString()} | ${stockBadge} | \u{1F3F7}\uFE0F ${condBadge}${specsLine}${benefitLine}${useLine}${url}`;
 }
 function extractBudgetQuery(text) {
   if (!text) return null;
@@ -8547,6 +8599,31 @@ function isWarrantyOrPolicyOrFeatureQuestion(text) {
   }
   return false;
 }
+function detectSalesObjectionType(text) {
+  if (!text) return null;
+  const norm = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/\b(esta\s+(?:muy\s+|un\s+poco\s+)?car[oa]s?|son\s+(?:muy\s+)?car[oa]s?|muy\s+car[oa]s?|demasiado\s+car[oa]s?|se\s+(?:me\s+)?(?:pasa|sale)\s+de(?:l)?\s+presupuesto|no\s+me\s+alcanza|tengo\s+poco\s+presupuesto|algo\s+mas\s+(?:barat[oa]|economic[oa]|accesible)|mas\s+barat[oa]s?\s+que\s+es[oa]s?)\b/i.test(
+    norm
+  )) {
+    return "price";
+  }
+  if (/\b(son\s+reparad[oa]s?|han\s+sido\s+reparad[oa]s?|salen\s+buen[oa]s?\s*(?:usad[oa]s?|reacondicionad[oa]s?)?|no\s+dan\s+problema[s]?\s*(?:usad[oa]s?|reacondicionad[oa]s?)?|(?:miedo|temor|desconfianza|duda)\s+(?:de\s+|a\s+)?(?:comprar\s+)?(?:usad[oa]|reacondicionad[oa]|segunda\s+mano))\b/i.test(
+    norm
+  )) {
+    return "condition_trust";
+  }
+  if (/\b((?:miedo|temor|desconfianza|desconfio)\s+(?:de\s+|a\s+)?(?:transferir|depositar|pagar\s+antes|enviar\s+dinero)|como\s+se\s+que\s+(?:es\s+seguro|no\s+es\s+enga[nñ]o|no\s+es\s+estafa|llega)|es\s+seguro\s+(?:transferir|comprarles|el\s+envio))\b/i.test(
+    norm
+  )) {
+    return "shipping_trust";
+  }
+  if (/\b(lo\s+voy\s+a\s+pensar|voy\s+a\s+pensarlo|dejame\s+(?:pensarlo|pensar|ver|consultar\w*|chequear)|despues\s+te\s+(?:aviso|escribo|hablo)|luego\s+te\s+(?:aviso|escribo)|cualquier\s+cosa\s+te\s+(?:aviso|escribo)|mas\s+adelante\s+te\s+escribo)\b/i.test(
+    norm
+  )) {
+    return "hesitation";
+  }
+  return null;
+}
 function isTruncatedCatalogIntro(reply) {
   const t = (reply || "").trim();
   if (!t) return true;
@@ -8562,7 +8639,8 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
   if (isSimpleConversationalMessage(cleanLatest)) {
     return "";
   }
-  if (isAdvisoryOrComparisonQuestion(cleanLatest) || isWarrantyOrPolicyOrFeatureQuestion(cleanLatest)) {
+  const salesObj = detectSalesObjectionType(cleanLatest);
+  if (isAdvisoryOrComparisonQuestion(cleanLatest) || isWarrantyOrPolicyOrFeatureQuestion(cleanLatest) || salesObj && salesObj !== "price") {
     return "";
   }
   if (isRepairOrWorkshopMessage(cleanLatest)) {
@@ -8702,9 +8780,33 @@ ${altListFormatted}`
         );
       }
     } else if (familyProducts.length > 0) {
-      const brandNote = brandFilter ? ` DE MARCA ${brandFilter.label.toUpperCase()}` : " (CAT\xC1LOGO COMPLETO MULTIMARCA EN STOCK)";
-      const itemsListFormatted = familyProducts.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
-      const catalogHeader = genericFamily.id === "laptop" ? `\u{1F5A5}\uFE0F *Cat\xE1logo completo de laptops \u2014 Todo Lapto*
+      const wantsFullCatalog = /\b(cat[aá]logo\s*completo|lista\s*completa|tod[oa]s\s*(?:las|los|el)|mu[eé]strame\s*tod[oa]s|m[aá]ndame\s*tod[oa]s|env[ií]ame\s*tod[oa]s|ver\s*tod[oa]s|qu[eé]\s*m[aá]s\s*tienen|qu[eé]\s*m[aá]s\s*tienes|cu[aá]les\s*m[aá]s|las\s*dem[aá]s|los\s*dem[aá]s|el\s*resto|completo|completa)\b/i.test(
+        cleanLatest
+      ) || /^(?:tod[oa]s|el\s*cat[aá]logo|cat[aá]logo)\??$/i.test(cleanLatest.trim());
+      const useConsultativeTop5 = familyProducts.length > 6 && !wantsFullCatalog && !brandFilter && !budgetFilter && !useCaseFilter && !wantsOnlyNew && specFilters.length === 0;
+      let displayProducts = familyProducts;
+      if (useConsultativeTop5) {
+        const n = familyProducts.length;
+        const pickedIndices = Array.from(
+          /* @__PURE__ */ new Set([
+            0,
+            Math.floor((n - 1) * 0.25),
+            Math.floor((n - 1) * 0.5),
+            Math.floor((n - 1) * 0.75),
+            n - 1
+          ])
+        );
+        displayProducts = pickedIndices.map((i) => familyProducts[i]).filter(Boolean);
+      }
+      const minPrice = familyProducts[0].list_price.toLocaleString();
+      const maxPrice = familyProducts[familyProducts.length - 1].list_price.toLocaleString();
+      const brandNote = brandFilter ? ` DE MARCA ${brandFilter.label.toUpperCase()}` : "";
+      const itemsListFormatted = displayProducts.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
+      const catalogHeader = useConsultativeTop5 ? genericFamily.id === "laptop" ? `\u{1F5A5}\uFE0F *Selecci\xF3n recomendada de laptops \u2014 Todo Lapto*
+
+*(Tenemos ${familyProducts.length} modelos disponibles en stock real desde RD$${minPrice} hasta RD$${maxPrice}; aqu\xED tienes ${displayProducts.length} opciones destacadas por rango)*` : `\u{1F4E6} *Opciones destacadas de ${genericFamily.label} \u2014 Todo Lapto*
+
+*(Tenemos ${familyProducts.length} opciones en stock real desde RD$${minPrice} hasta RD$${maxPrice}; aqu\xED tienes ${displayProducts.length} recomendadas)*` : genericFamily.id === "laptop" ? `\u{1F5A5}\uFE0F *Cat\xE1logo completo de laptops \u2014 Todo Lapto*
 
 *(${familyProducts.length} modelos disponibles en stock real)*` : `\u{1F4E6} *Cat\xE1logo completo de ${genericFamily.label} \u2014 Todo Lapto*
 
@@ -8712,23 +8814,24 @@ ${altListFormatted}`
       const rdNowForFooter = getDominicanTimeContext(getEffectiveCurrentDate(), appConfig.holidayOverrides || []);
       const scheduleNoticeInFooter = rdNowForFooter.isOpen ? `
 
-\u{1F3EA} *Estamos abiertos ahora mismo en la Av. Charles de Gaulle No. 133 hasta las 6:00 PM.* Contamos con retiro en tienda f\xEDsica y servicio de entrega a domicilio con pago contra entrega en Santo Domingo \u{1F69A}.` : `
+\u{1F3EA} *Estamos abiertos ahora mismo en la Av. Charles de Gaulle No. 133 hasta las 6:00 PM.* Contamos con retiro en tienda f\xEDsica (efectivo o tarjeta) y entrega a domicilio con pago contra entrega en Santo Domingo \u{1F69A}.` : `
 
 \u{1F552} *Horario Todo Lapto:* Actualmente nos encontramos fuera de jornada (${rdNowForFooter.statusDetail}). Con gusto tomamos tu pedido por aqu\xED y queda apartado para despacharse a primera hora ${rdNowForFooter.nextOpeningStr} \u{1F69A}.`;
-      const catalogFooter = genericFamily.id === "laptop" ? `${scheduleNoticeInFooter}
+      const catalogFooter = useConsultativeTop5 ? genericFamily.id === "laptop" ? `${scheduleNoticeInFooter}
 
-*\xBFCu\xE1l de estas opciones te interesa? Tambi\xE9n dime si buscas una marca, presupuesto o uso espec\xEDfico (oficina, estudios o gaming) y te filtro las mejores alternativas.* \u{1F6D2}` : `${scheduleNoticeInFooter}
+\u{1F4A1} *\xBFCu\xE1l de estas ${displayProducts.length} va m\xE1s con lo que buscas, o me dices para qu\xE9 uso y presupuesto la necesitas para filtrarte la exacta?* *(Tambi\xE9n escribe \xABmu\xE9strame todas\xBB si deseas ver las ${familyProducts.length} completas).* \u{1F6D2}` : `${scheduleNoticeInFooter}
 
-*\xBFCu\xE1l de estas opciones te interesa? Te la aparto ahora mismo para entrega a domicilio o retiro en tienda.* \u{1F6D2}`;
+\u{1F4A1} *\xBFAlguna de estas es la que buscas, o me indicas para qu\xE9 marca/modelo la necesitas para darte la exacta?* *(Escribe \xABmu\xE9strame todas\xBB si deseas ver las ${familyProducts.length} opciones).* \u{1F6D2}` : genericFamily.id === "laptop" ? `${scheduleNoticeInFooter}
+
+*\xBFCu\xE1l de estas opciones va m\xE1s con tu presupuesto, o prefieres pasar por nuestra tienda en la Av. Charles de Gaulle #133 para probarlas en persona?* \u{1F6D2}` : `${scheduleNoticeInFooter}
+
+*\xBFCu\xE1l de estas opciones te aparto ahora mismo para retiro en tienda o env\xEDo a domicilio?* \u{1F6D2}`;
       sections.push(
-        `=== \u{1F3AF} CAT\xC1LOGO COMPLETO OBLIGATORIO DE ${genericFamily.label.toUpperCase()}${brandNote} (${familyProducts.length} DISPONIBLES EN STOCK) ===
-\u{1F6A8} ORDEN OBLIGATORIA E INQUEBRANTABLE PARA OPENAI:
-1. El cliente pregunt\xF3 por disponibilidad o cu\xE1les tenemos de "${genericFamily.label}"${brandFilter ? ` especificando la marca ${brandFilter.label}` : " sin especificar marca ni presupuesto"}.
-2. EST\xC1 ESTRICTAMENTE PROHIBIDO responder solo "S\xED, tenemos disponibles, \xBFbuscas alg\xFAn modelo o presupuesto en mente?" sin enviar la lista.
-3. EST\xC1 ESTRICTAMENTE PROHIBIDO recortar, resumir o detener la lista en 3, 10 o 15 productos. DEBES ENVIAR EN ESTE MISMO MENSAJE TODOS LOS ${familyProducts.length} PRODUCTOS COMPLETO (desde el *1.* hasta el *${familyProducts.length}.* sin omitir ninguno).
-4. PUREZA CATEG\xD3RICA ESTRICTA: ${genericFamily.id === "laptop" ? "Estos " + familyProducts.length + " modelos son 100% LAPTOPS REALES. JAM\xC1S mezcles accesorios como hubs USB, mouse o mouse pads cuando piden laptops." : "Env\xEDa exclusivamente los productos de esta categor\xEDa listados a continuaci\xF3n."}
-
-COPIA Y ENV\xCDA \xCDNTEGRAMENTE ESTE CAT\xC1LOGO COMPLETO AL CLIENTE (${familyProducts.length} modelos):
+        `=== \u{1F3AF} ${useConsultativeTop5 ? `SELECCI\xD3N CONSULTIVA TOP ${displayProducts.length}` : "CAT\xC1LOGO COMPLETO OBLIGATORIO"} DE ${genericFamily.label.toUpperCase()}${brandNote} (${displayProducts.length} DE ${familyProducts.length} EN STOCK) ===
+\u{1F6A8} INSTRUCCI\xD3N DE VENTA CONSULTIVA PARA OPENAI:
+1. Muestra las ${displayProducts.length} opciones reales listadas abajo con sus precios, beneficios y enlaces exactos (sin inventar modelos ni omitir ninguna de estas ${displayProducts.length}).
+2. PUREZA CATEG\xD3RICA ESTRICTA: ${genericFamily.id === "laptop" ? "Son 100% LAPTOPS REALES. JAM\xC1S mezcles accesorios." : "Env\xEDa exclusivamente los productos de esta categor\xEDa listados a continuaci\xF3n."}
+3. Cierra como un vendedor consultivo preguntando por su presupuesto/uso para afinar la recomendaci\xF3n (o invit\xE1ndolo a pedir la lista completa de ${familyProducts.length} opciones si desea verlas todas).
 
 <!-- [CATALOG_BLOCK_START] -->
 ${catalogHeader}
@@ -8797,7 +8900,7 @@ ${itemsListFormatted}${catalogFooter}
       const filterTitle = activeFilterLabels.join(" + ");
       const readyFilteredList = filtered.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n") + `
 
-*\xBFCu\xE1l de estas ${filtered.length} opciones te apartamos de inmediato?* \u{1F6D2}`;
+*\xBFCu\xE1l de estas ${filtered.length} opciones va mejor con tu presupuesto, o prefieres pasar por nuestra tienda en la Av. Charles de Gaulle #133 para probarlas en persona?* \u{1F6D2}`;
       sections.push(
         `=== \u{1F3AF} FILTRO ESTRICTO ACTIVO (${filterTitle}) \u2014 MOSTRAR TODOS ESTOS ${filtered.length} MODELOS ===
 \u{1F6A8} INSTRUCCI\xD3N OBLIGATORIA PARA OPENAI:
@@ -12287,7 +12390,7 @@ function resolveDirectCatalogReply(rawText, conv, hasQuote = false) {
   if (isCustomerSellingOrStoreBuyingQuery(cleaned)) {
     return null;
   }
-  if (isSimpleConversationalMessage(cleaned) || isAdvisoryOrComparisonQuestion(cleaned) || isWarrantyOrPolicyOrFeatureQuestion(cleaned)) {
+  if (isSimpleConversationalMessage(cleaned) || isAdvisoryOrComparisonQuestion(cleaned) || isWarrantyOrPolicyOrFeatureQuestion(cleaned) || Boolean(detectSalesObjectionType(cleaned))) {
     return null;
   }
   if (/\b(apartar|ap[aá]rtame|lo\s*quiero|la\s*quiero|me\s*llevo|comprar|hacer\s*pedido|mi\s*direcci[oó]n|env[ií]amelo|m[aá]ndamelo|calle|sector|avenida|residencial|urbanizaci[oó]n|contra\s*entrega|ya\s*transfer[ií]|comprobante)\b/i.test(
@@ -12371,7 +12474,7 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
     return buildFastConversationalSystemInstruction(conv);
   }
   let customMasterPrompt = (appConfig.aiProvider?.systemPrompt || "").trim();
-  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA") || !customMasterPrompt.includes("JERARQU\xCDA ESTRICTA DE DECISI\xD3N") || !customMasterPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !customMasterPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5") || !customMasterPrompt.includes("GARANT\xCDA DE EQUIPOS Y CARGADORES V6"))) {
+  if (customMasterPrompt && (customMasterPrompt.includes("contin\xFAa enumerando") || !customMasterPrompt.includes("CASO C \u2014 CUANDO EL CLIENTE PIDE HABLAR CON UNA PERSONA") || !customMasterPrompt.includes("JERARQU\xCDA ESTRICTA DE DECISI\xD3N") || !customMasterPrompt.includes("FLUJO DE ENCARGO CON T\xC9CNICO V4") || !customMasterPrompt.includes("POL\xCDTICA DE TARJETA DE CR\xC9DITO V5") || !customMasterPrompt.includes("GARANT\xCDA DE EQUIPOS Y CARGADORES V6") || !customMasterPrompt.includes("MODO VENDEDOR V7"))) {
     customMasterPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
     if (appConfig.aiProvider) {
       appConfig.aiProvider.systemPrompt = OFFICIAL_TODO_LAPTO_MASTER_PROMPT;
@@ -12394,12 +12497,29 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
   const laptopCount = inStock.filter((p) => p.category === "laptop").length;
   const monitorCount = inStock.filter((p) => p.category === "monitor").length;
   const printerCount = inStock.filter((p) => p.category === "impresora").length;
+  const alreadyOfferedUpsell = (conv?.messages || []).some(
+    (m) => m.sender !== "customer" && /(\blo\s*agregamos\b|\bagregamos\s+a\s+tu\s+pedido\b|\bpor\s+cierto,?\s+tenemos\b)/i.test(m.content || "")
+  );
+  const upsellCandidates = [];
+  if (!alreadyOfferedUpsell) {
+    const affordableAcc = [...inStock.filter((p) => p.category === "accesorio" && p.list_price >= 200 && p.list_price <= 2200)].sort(
+      (a, b) => a.list_price - b.list_price
+    );
+    const realMouse = affordableAcc.find((p) => /\bmouse\b/i.test(p.name) && !/\b(pad|alfombrilla)\b/i.test(p.name));
+    const realBag = affordableAcc.find((p) => /\b(mochila|bulto|maletin|maletín|funda\s*(?:para\s*)?laptop)\b/i.test(p.name));
+    const realCooler = affordableAcc.find((p) => /\b(cooling\s*pad|base\s*enfriadora|cooler\s*(?:para\s*)?laptop|soporte\s*(?:plegable\s*)?(?:para\s*)?laptop)\b/i.test(p.name));
+    for (const item of [realMouse, realBag, realCooler]) {
+      if (item && !upsellCandidates.includes(item)) upsellCandidates.push(item);
+    }
+  }
+  const upsellBlockForClosing = upsellCandidates.length > 0 ? `
+- \u{1F392} [UPSELL REAL EN STOCK ODOO \u2014 OFRECE SOLO 1 VEZ SIN INSISTIR]: Si el cliente est\xE1 confirmando una laptop y a\xFAn no ha elegido m\xE9todo de pago/direcci\xF3n, ofr\xE9cele brevemente UNO de estos accesorios reales en stock: ${upsellCandidates.map((u) => `*${u.name}* por *RD$${u.list_price.toLocaleString()}* [ID: ${u.id}, Stock: ${u.virtual_available}]`).join(" | ")} (ej. *"\u{1F392} Por cierto, tenemos ${upsellCandidates[0].name} en RD$${upsellCandidates[0].list_price.toLocaleString()} \u2014 \xBFlo agregamos a tu pedido?"*). Si dice que no, contin\xFAa de inmediato sin insistir.` : "";
   const quotationDirective = isQuotationQuery ? `
 
 \u{1F9FE} [MODO CIERRE DE VENTA / GENERACI\xD3N DE COTIZACI\xD3N EN ODOO ACTIVO]:
 - El mensaje ACTUAL del cliente ("${latestQuery.slice(0, 140)}") es una solicitud de COTIZACI\xD3N o CONFIRMACI\xD3N DE PEDIDO (Ruta B del Prompt Principal).
 - Ignora temas de reparaci\xF3n anteriores si el cliente ahora est\xE1 pidiendo o confirmando la compra/cotizaci\xF3n de un producto.
-- Si ya tienes el producto, tel\xE9fono verificado (${detectedPhone}) y modalidad/direcci\xF3n, incluye al inicio de tu respuesta el bloque <crm_tools> con odoo_buscar_cliente, odoo_crear_cliente, odoo_crear_cotizacion, registrar_pedido y notificar_equipo, e incluye en tu mensaje "\u{1F9FE} Ref. de pedido: #[ID de cotizaci\xF3n]".` : "";
+- Si ya tienes el producto, tel\xE9fono verificado (${detectedPhone}) y modalidad/direcci\xF3n, incluye al inicio de tu respuesta el bloque <crm_tools> con odoo_buscar_cliente, odoo_crear_cliente, odoo_crear_cotizacion, registrar_pedido y notificar_equipo, e incluye en tu mensaje "\u{1F9FE} Ref. de pedido: #[ID de cotizaci\xF3n]".${upsellBlockForClosing}` : "";
   const laptopsSorted = [...inStock.filter((p) => p.category === "laptop")].sort((a, b) => a.list_price - b.list_price);
   const minLaptop = laptopsSorted[0]?.list_price || 4e3;
   const maxLaptop = laptopsSorted[laptopsSorted.length - 1]?.list_price || 24500;
@@ -12409,10 +12529,22 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
   const minMonitor = monitorsSorted[0]?.list_price || 2e3;
   const isAdvisoryQuery = isAdvisoryOrComparisonQuestion(latestQuery);
   const isWarrantyPolicyQuery = isWarrantyOrPolicyOrFeatureQuestion(latestQuery);
+  const salesObjection = detectSalesObjectionType(latestQuery);
+  const budgetRescueSample = laptopsSorted.slice(0, 3).map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
   const compactOverview = isRepairQuery ? `\u{1F527} [MODO SERVICIO T\xC9CNICO / REPARACI\xD3N ACTIVO]:
 - El cliente est\xE1 consultando por un equipo en reparaci\xF3n o servicio t\xE9cnico ("${latestQuery.slice(0, 120)}").
 - EST\xC1 TERMINANTEMENTE PROHIBIDO mostrar cat\xE1logos o precios de laptops en venta.
-- Aplica exclusivamente la SECCI\xD3N 20 del Prompt Principal (Escalamiento a T\xE9cnico 18492588738).` : isWarrantyPolicyQuery ? `\u{1F6E1}\uFE0F [MODO CONSULTA DE GARANT\xCDA / POL\xCDTICA / DUDA DE PRODUCTO ACTIVO]:
+- Aplica exclusivamente la SECCI\xD3N 20 del Prompt Principal (Escalamiento a T\xE9cnico 18492588738).` : salesObjection === "price" ? `\u{1F3AF} [MODO RESCATE DE OBJECI\xD3N DE PRECIO ACTIVO]:
+- El cliente indic\xF3 que el precio le resulta alto o busca algo m\xE1s econ\xF3mico ("${latestQuery.slice(0, 120)}").
+- Valida con empat\xEDa ("\xA1Te entiendo perfecto! Busquemos una opci\xF3n que se ajuste c\xF3moda a tu bolsillo"), preg\xFAntale qu\xE9 presupuesto aproximado tiene en mente y mu\xE9strale de inmediato estas 3 opciones reales m\xE1s econ\xF3micas en stock:
+
+${budgetRescueSample}` : salesObjection === "condition_trust" ? `\u{1F3AF} [MODO MANEJO DE OBJECI\xD3N DE CONFIANZA / EQUIPO REACONDICIONADO ACTIVO]:
+- El cliente tiene dudas sobre comprar un equipo usado/reacondicionado ("${latestQuery.slice(0, 120)}").
+- Responde en 3 a 4 l\xEDneas transmitiendo total seguridad: no son laptops caseras reparadas, sino **equipos corporativos importados Grado A** (ThinkPad, Latitude, ProBook), evaluados en **25 puntos t\xE9cnicos**, con **6 meses de garant\xEDa certificada por escrito** y respaldo f\xEDsico directo en nuestra tienda de la *Av. Charles de Gaulle No. 133* (donde puede probarla antes de llevarla, o recibirla contra entrega en Santo Domingo).` : salesObjection === "shipping_trust" ? `\u{1F3AF} [MODO MANEJO DE OBJECI\xD3N DE CONFIANZA EN ENV\xCDO / TRANSFERENCIA ACTIVO]:
+- El cliente expresa temor de transferir antes de recibir en el interior ("${latestQuery.slice(0, 120)}").
+- Responde en 3 a 4 l\xEDneas con total transparencia: somos tienda f\xEDsica establecida en la *Av. Charles de Gaulle No. 133, Santo Domingo Este* (con cuentas empresariales oficiales a nombre de **Todo Lapto' SRL**), antes de despachar por MetroPac o Caribe Tours le enviamos **video en vivo del equipo encendido con su nombre escrito**, o si tiene alg\xFAn familiar en Santo Domingo puede pasar personalmente por el local o recibirlo con pago contra entrega.` : salesObjection === "hesitation" ? `\u{1F3AF} [MODO RESCATE SUAVE DE INDECISI\xD3N ACTIVO]:
+- El cliente dijo que lo va a pensar o consultar ("${latestQuery.slice(0, 120)}").
+- NUNCA lo despidas en seco con un simple "Ok". Responde con calidez y cero presi\xF3n en 2 a 3 l\xEDneas: "\xA1Claro que s\xED, t\xF3mate tu tiempo sin compromiso! \u{1F60A} Solo para ayudarte mejor: \xBFte qued\xF3 alguna duda sobre las caracter\xEDsticas o la garant\xEDa de 6 meses, o prefieres que veamos alguna opci\xF3n m\xE1s econ\xF3mica?"` : isWarrantyPolicyQuery ? `\u{1F6E1}\uFE0F [MODO CONSULTA DE GARANT\xCDA / POL\xCDTICA / DUDA DE PRODUCTO ACTIVO]:
 - El cliente est\xE1 haciendo una pregunta puntual de garant\xEDa, cambio por da\xF1o/falla, devoluci\xF3n o caracter\xEDstica incluida ("${latestQuery.slice(0, 120)}").
 - EST\xC1 TERMINANTEMENTE PROHIBIDO enviar cat\xE1logos de cargadores, laptops o listas de productos.
 - Responde DIRECTAMENTE a su pregunta en 2 a 4 l\xEDneas claras seg\xFAn la SECCI\xD3N 31 y SECCI\xD3N 32:
@@ -12865,6 +12997,95 @@ ${listStr}
 \xBFTe gustar\xEDa m\xE1s detalles o apartar alguna de estas opciones reales? \u{1F6D2}`;
   }
   return `Por el momento no tenemos ese modelo espec\xEDfico en stock. \xBFDeseas que te muestre las laptops que s\xED tenemos disponibles hoy? \u{1F60A}`;
+}
+var autoFollowUpSentSessions = /* @__PURE__ */ new Set();
+var AUTO_FOLLOWUP_BOOT_TS = Date.now();
+var isRunningWarmFollowUps = false;
+async function processWarmLeadAutoFollowUps() {
+  if (isRunningWarmFollowUps || isServerShuttingDown || !appConfig.globalAiActive) return;
+  const rdNow = getDominicanTimeContext(getEffectiveCurrentDate(), appConfig.holidayOverrides || []);
+  if (!rdNow.isOpen) return;
+  isRunningWarmFollowUps = true;
+  try {
+    const now = Date.now();
+    const minSilenceMs = 3 * 60 * 60 * 1e3;
+    const maxSilenceMs = 10 * 60 * 60 * 1e3;
+    const teamDigits = (appConfig.evolution.teamPhone || "").replace(/\D/g, "");
+    const adminDigits = (appConfig.evolution.adminPhone || "").replace(/\D/g, "");
+    for (const conv of conversations) {
+      if (!conv || !conv.sessionId || conv.sessionId.endsWith("@g.us") || conv.sessionId.includes("status@broadcast")) continue;
+      if (conv.aiEnabled === false || aiEnabledBySession.get(conv.sessionId) === false) continue;
+      if (autoFollowUpSentSessions.has(conv.sessionId)) continue;
+      const phoneDigits = (conv.customerPhone || "").replace(/\D/g, "");
+      if (teamDigits && phoneDigits.endsWith(teamDigits.slice(-10)) || adminDigits && phoneDigits.endsWith(adminDigits.slice(-10))) {
+        continue;
+      }
+      const msgs = conv.messages || [];
+      if (msgs.length < 2) continue;
+      const lastMsg = msgs[msgs.length - 1];
+      if (!lastMsg || lastMsg.sender !== "assistant" || !lastMsg.content) continue;
+      const lastTs = new Date(lastMsg.timestamp).getTime();
+      if (!Number.isFinite(lastTs) || lastTs < AUTO_FOLLOWUP_BOOT_TS) continue;
+      const silenceMs = now - lastTs;
+      if (silenceMs < minSilenceMs || silenceMs > maxSilenceMs) continue;
+      const lastBody = lastMsg.content;
+      if (!/RD\$\s*\d/i.test(lastBody)) continue;
+      if (/Ref\.\s*de\s*(?:pedido|cotizaci[oó]n)|asesores de ventas|t[eé]cnico especialista|departamento de servicio t[eé]cnico/i.test(lastBody)) {
+        continue;
+      }
+      const alreadyFollowedUp = msgs.some((m) => m.sender !== "customer" && /pudiste revisar las opciones|busquemos algo m[aá]s ajustado a tu presupuesto/i.test(m.content || "")) || followUps.some((f) => f.sessionId === conv.sessionId);
+      if (alreadyFollowedUp) {
+        autoFollowUpSentSessions.add(conv.sessionId);
+        continue;
+      }
+      const hasRecentOrder = salesOrders.some(
+        (o) => phoneDigits.length >= 10 && String(o.customerPhone || "").replace(/\D/g, "").endsWith(phoneDigits.slice(-10))
+      );
+      if (hasRecentOrder) {
+        autoFollowUpSentSessions.add(conv.sessionId);
+        continue;
+      }
+      const cname = conv.customerName && !isGenericContactName(conv.customerName) ? `, ${conv.customerName.trim()}` : "";
+      const firstMatch = lastBody.match(/\*1\.\*\s*\*([^*\n]+)\*/);
+      const productInterest = firstMatch?.[1]?.trim() || "Opciones consultadas en cat\xE1logo";
+      const followUpText = `\xA1Hola${cname}! \u{1F60A} Paso por aqu\xED brevemente para saber si *pudiste revisar las opciones* que te envi\xE9, o si prefieres que *busquemos algo m\xE1s ajustado a tu presupuesto* o pasar a verlas en nuestro local de la Av. Charles de Gaulle #133. \xA1Quedo atento sin compromiso! \u{1F4BB}`;
+      autoFollowUpSentSessions.add(conv.sessionId);
+      const sendRes = await sendEvolutionMessageToConversation(conv, followUpText, 1200, false);
+      if (sendRes.ok) {
+        const followMsg = {
+          id: sendRes.messageId ? `evo-${sendRes.messageId}` : `followup-${Date.now()}`,
+          evolutionMessageId: sendRes.messageId,
+          sender: "assistant",
+          type: "text",
+          content: followUpText,
+          timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+          status: "sent"
+        };
+        conv.messages.push(followMsg);
+        conv.lastMessage = followUpText;
+        conv.lastTimestamp = followMsg.timestamp;
+        followUps.unshift({
+          id: `rem-${Date.now()}`,
+          sessionId: conv.sessionId,
+          customerPhone: conv.customerPhone || conv.sessionId,
+          customerName: conv.customerName || "Cliente WhatsApp",
+          productInterest,
+          scheduledDate: followMsg.timestamp,
+          status: "contactado",
+          origin: "automatico",
+          notes: "Seguimiento autom\xE1tico \xFAnico enviado tras silencio en consulta de precios"
+        });
+        savePersistedConversations();
+        broadcastEvent("conversation_updated", conv);
+        console.log(`\u{1F4AC} [Auto Follow-Up]: Toque de seguimiento enviado a ${conv.customerName || conv.sessionId}`);
+        break;
+      }
+    }
+  } catch (err) {
+    console.warn("[Auto Follow-Up Warning]:", err?.message || err);
+  } finally {
+    isRunningWarmFollowUps = false;
+  }
 }
 async function triggerSalesBotReplyForConversation(conv, triggerSource, correlationId, ownerId) {
   if (isServerShuttingDown) {
@@ -14752,6 +14973,10 @@ async function startServer() {
       hydrateAndSyncFullConfigWithSupabase().catch(() => {
       });
     }, 3e4);
+    registerBackgroundInterval(() => {
+      processWarmLeadAutoFollowUps().catch(() => {
+      });
+    }, 1e3 * 60 * 15);
   };
   server.on("error", (err) => {
     console.log(`[Server Listen Notice on ${PORT}]:`, err.message);
