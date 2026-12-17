@@ -1328,6 +1328,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdateConf
                   <p className="text-xs text-slate-400">
                     Haz clic abajo para solicitar un nuevo código QR a Evolution API:
                   </p>
+                  {qrStatus.message && (
+                    <p className="text-[11px] text-amber-400 max-w-xs">{qrStatus.message}</p>
+                  )}
                   <button
                     type="button"
                     onClick={() => fetchQrAndState(true, false)}

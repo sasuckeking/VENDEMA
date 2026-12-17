@@ -12,6 +12,7 @@ import type {
   Conversation, 
   CustomerLead, 
   SalesOrder, 
+  ReceiptAuditSummary,
   AILearnedInsight, 
   FollowUpReminder, 
   ChatMessage,
@@ -2022,16 +2023,29 @@ async function analyzeImageWithOpenAI(
 async function analyzeCustomerImageWithVision(
   base64Image: string,
   mimeType = 'image/jpeg'
-): Promise<{ rawJson: any; interpretedText: string; isReceipt: boolean; suggestedQuery?: string; imageType: 'comprobante' | 'producto' | 'vacante' | 'otro' }> {
+): Promise<{
+  rawJson: any;
+  interpretedText: string;
+  isReceipt: boolean;
+  suggestedQuery?: string;
+  imageType: 'comprobante' | 'producto' | 'vacante' | 'otro';
+  receiptDetails?: {
+    bank?: string;
+    amount?: number;
+    dateStr?: string;
+    reference?: string;
+    destinationAccount?: string;
+  };
+}> {
   const visionPrompt = `Analiza esta imagen y determina qué tipo es:
 
-TIPO A — Comprobante de pago/transferencia (montos, referencias, banco, fecha).
+TIPO A — Comprobante de pago/transferencia bancaria, depósito o recibo digital (extrae con máxima precisión el banco, el monto numérico exacto en pesos sin comas, la fecha exacta en formato YYYY-MM-DD si es legible, el número de referencia/aprobación y la cuenta o titular destino).
 TIPO B — Producto: laptop, accesorio, electrónico, o un anuncio/flyer/promo de un producto.
 TIPO C — Anuncio o publicación que solicita personal, empleo o vacante (ayudante, vendedor, técnico, etc.).
-TIPO D — Cualquier otra cosa.
+TIPO D — Cualquier otra cosa (incluyendo hoja de orden de taller/garantía o equipo dañado).
 
 Responde ÚNICAMENTE uno de estos JSON exactos, sin texto adicional ni markdown:
-A: {"tipo":"comprobante","es_comprobante":true,"query_busqueda":"","descripcion":"comprobante de pago"}
+A: {"tipo":"comprobante","es_comprobante":true,"banco":"Banreservas | Popular | BHD | Santa Cruz | Qik | Otro","monto":0,"fecha":"YYYY-MM-DD","referencia":"","cuenta_destino":"número o titular destino visible","query_busqueda":"","descripcion":"comprobante de pago"}
 B: {"tipo":"producto","es_comprobante":false,"query_busqueda":"MARCA MODELO-EXACTO","descripcion":"descripción breve"}
 C: {"tipo":"vacante","es_comprobante":false,"query_busqueda":"","descripcion":"puesto que se solicita"}
 D: {"tipo":"otro","es_comprobante":false,"query_busqueda":"","descripcion":"descripción breve"}`;
@@ -2051,12 +2065,33 @@ D: {"tipo":"otro","es_comprobante":false,"query_busqueda":"","descripcion":"desc
 
     if (p) {
       if (p.es_comprobante || p.tipo === 'comprobante') {
+        const parsedMonto =
+          typeof p.monto === 'number'
+            ? p.monto
+            : Number(String(p.monto || '').replace(/[^\d.]/g, '')) || 0;
+        const receiptDetails = {
+          bank: String(p.banco || '').trim() || undefined,
+          amount: parsedMonto > 0 ? parsedMonto : undefined,
+          dateStr: String(p.fecha || '').trim() || undefined,
+          reference: String(p.referencia || '').trim() || undefined,
+          destinationAccount: String(p.cuenta_destino || '').trim() || undefined,
+        };
+        const detailSummary = [
+          receiptDetails.bank ? `Banco: ${receiptDetails.bank}` : '',
+          receiptDetails.amount ? `Monto: RD$${receiptDetails.amount.toLocaleString()}` : '',
+          receiptDetails.dateStr ? `Fecha: ${receiptDetails.dateStr}` : '',
+          receiptDetails.reference ? `Ref: ${receiptDetails.reference}` : '',
+          receiptDetails.destinationAccount ? `Destino: ${receiptDetails.destinationAccount}` : '',
+        ]
+          .filter(Boolean)
+          .join(' | ');
         return {
           rawJson: p,
-          interpretedText: 'COMPROBANTE_PAGO',
+          interpretedText: `COMPROBANTE_PAGO${detailSummary ? ` (${detailSummary})` : ''}`,
           isReceipt: true,
           suggestedQuery: '',
           imageType: 'comprobante',
+          receiptDetails,
         };
       }
       if (p.tipo === 'vacante') {
@@ -2601,27 +2636,36 @@ function classifyProductUseCases(
       combined
     ) || price <= 9500;
 
+  // Basic Chromebooks / Celeron / ARMV7 / entry-level laptops must NEVER be tagged as Office/Programming/Gaming
+  if (isChromebookOrBasic) {
+    return ['Estudios / Escolar / Tareas / Uso Básico Diario'];
+  }
+
+  const has8GbOrMoreRam = /\b(?:8|12|16|24|32|64)\s*gb(?:\s*(?:de\s*)?ram)?\b(?!\s*(?:ssd|emmc|hdd|disco|almacenamiento))/i.test(combined);
+  const has16GbOrMoreRam = /\b(?:16|24|32|64)\s*gb(?:\s*(?:de\s*)?ram)?\b(?!\s*(?:ssd|emmc|hdd|disco|almacenamiento))/i.test(combined);
+
   const isOfficeAndUniversity =
-    /\bi3\b|\bi5\b|\bi7\b|\bryzen\b|\b8gb\b|\b16gb\b|\b32gb\b|\blatitude\b|\bthinkpad\b|\bprobook\b|\belitebook\b|\bideapad\b|\benvy\b|\bthinkcentre\b|\bthinkcentro\b/i.test(
+    /\bi3\b|\bi5\b|\bi7\b|\bi9\b|\bryzen\b|\blatitude\b|\bthinkpad\b|\bprobook\b|\belitebook\b|\bideapad\b|\benvy\b|\bthinkcentre\b|\bthinkcentro\b/i.test(
       combined
-    ) || price >= 10000;
+    ) ||
+    has8GbOrMoreRam ||
+    price >= 10000;
 
   const isHeavyMultitaskOrDesign =
-    /\bi5-(?:8|10|11|12)\d{2}|\bi7\b|\bryzen\s*[57]\b|\b16gb\b|\b32gb\b|\b256\s*gb\b|\b512\s*gb\b|\bzbook\b|\benvy\b|\b5420\b|\b5510\b|\b5511\b|\b5310\b|\be5570\b|\b850\s*g4\b|\bl490\b|\bt490\b/i.test(
+    /\bi5-(?:8|10|11|12|13)\d{2}|\bi7\b|\bi9\b|\bryzen\s*[579]\b|\b256\s*gb\b|\b512\s*gb\b|\b1\s*tb\b|\bzbook\b|\benvy\b|\b5420\b|\b5510\b|\b5511\b|\b5310\b|\be5570\b|\b850\s*g4\b|\bl490\b|\bt490\b|\bt14s?\b/i.test(
       combined
-    ) || price >= 16500;
+    ) ||
+    has16GbOrMoreRam ||
+    price >= 16500;
 
   const isGamingCapable =
-    !isChromebookOrBasic &&
-    (odooCategName.toLowerCase().includes('gaming') ||
-      /\bgaming\b|\bgamer\b|\bvictus\b|\balienware\b|\b10300h\b|\b6820hq\b|\bzbook\b|\benvy\s*x360\b|\bi7-10510u\b|\b16\s*gb\s*(?:de\s*)?ram\b|\brgb\b/i.test(
-        combined
-      ) ||
-      price >= 20000);
+    odooCategName.toLowerCase().includes('gaming') ||
+    /\bgaming\b|\bgamer\b|\bvictus\b|\balienware\b|\b10300h\b|\b6820hq\b|\bzbook\b|\benvy\s*x360\b|\bi7-(?:10|11|12|13)\d{2}|\brtx\b|\bgtx\b|\bnvidia\b/i.test(
+      combined
+    ) ||
+    (has16GbOrMoreRam && /\bi7\b|\bi9\b|\bryzen\s*[79]\b/i.test(combined)) ||
+    price >= 21000;
 
-  if (isChromebookOrBasic) {
-    useCases.push('Estudios / Escolar / Tareas / Uso Básico Diario');
-  }
   if (isOfficeAndUniversity) {
     useCases.push('Oficina / Trabajo / Negocios / Contabilidad / Universidad');
   }
@@ -4324,6 +4368,51 @@ function clearAllChatsOnWhatsAppDisconnect(disconnectedState = 'close', forceWip
   }
 }
 
+function isEvolutionInstanceLoggedOut(instRecord: any): boolean {
+  if (!instRecord) return false;
+  if (Number(instRecord.disconnectionReasonCode) === 401) return true;
+  const discStr =
+    typeof instRecord.disconnectionObject === 'string'
+      ? instRecord.disconnectionObject
+      : JSON.stringify(instRecord.disconnectionObject || '');
+  return /device_removed|logged_out|loggedOut|401/i.test(discStr);
+}
+
+function resetChatsForNewWhatsAppOwner(newOwnerJid: string, profileName?: string | null, instanceName = ''): void {
+  const persistedOwner = (appConfig.evolution as any).lastConnectedOwnerJid || '';
+  const isNewPhoneNumber = Boolean(persistedOwner && persistedOwner !== newOwnerJid);
+  const hadDifferentOwner = Boolean(evolutionQrCache.ownerJid) && evolutionQrCache.ownerJid !== newOwnerJid;
+  console.log(
+    `📱 [WhatsApp Connected Owner]: ${newOwnerJid} (${profileName || instanceName})${isNewPhoneNumber || hadDifferentOwner ? ' [NÚMERO NUEVO DETECTADO — LIMPIANDO CHATS ANTERIORES]' : ''}`
+  );
+  evolutionQrCache.ownerJid = newOwnerJid;
+  if (profileName) evolutionQrCache.profileName = profileName;
+  (appConfig.evolution as any).lastConnectedOwnerJid = newOwnerJid;
+  savePersistedConfig();
+
+  // When a DIFFERENT WhatsApp phone number is linked, wipe previous conversations so ONLY the newly linked number's chats appear!
+  if (isNewPhoneNumber || hadDifferentOwner) {
+    conversations = [];
+    relatedJidsBySession.clear();
+    lastChatMessagesFetchBySession.clear();
+    inFlightBotKeys.clear();
+    aiEnabledBySession.clear();
+    if (persistentJobQueue.length > 0) {
+      persistentJobQueue = persistentJobQueue.filter(
+        j => j.status === 'COMPLETED' || j.status === 'DEAD_LETTER'
+      );
+      savePersistentJobQueue();
+    }
+    try {
+      writeFileAtomicSync(CONVERSATIONS_CACHE_FILE, '[]');
+    } catch {}
+    resetAllPausedAiContactsInSupabase(appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {});
+    botStartupCutoffMs = getEffectiveCurrentDate().getTime() - 5000;
+    isFirstEvolutionSync = true;
+    broadcastEvent('conversations_update', { count: 0, cleared: true });
+  }
+}
+
 function loadPersistedConversations(): void {
   try {
     if (fs.existsSync(CONVERSATIONS_CACHE_FILE)) {
@@ -4506,26 +4595,21 @@ async function syncEvolutionChats(forceWide = false): Promise<Conversation[]> {
         const rec = Array.isArray(instList)
           ? instList.find((i: any) => i.name === instance || i.instanceName === instance) || instList[0]
           : null;
-        if (rec?.ownerJid && rec.ownerJid !== evolutionQrCache.ownerJid) {
-          const persistedOwner = (appConfig.evolution as any).lastConnectedOwnerJid || '';
-          const isNewPhoneNumber = Boolean(persistedOwner && persistedOwner !== rec.ownerJid);
-          const hadDifferentOwner = Boolean(evolutionQrCache.ownerJid) && evolutionQrCache.ownerJid !== rec.ownerJid;
-          console.log(`📱 [WhatsApp Connected Owner]: ${rec.ownerJid} (${rec.profileName || instance})${isNewPhoneNumber ? ' [NÚMERO NUEVO DETECTADO]' : ''}`);
-          evolutionQrCache.ownerJid = rec.ownerJid;
-          evolutionQrCache.profileName = rec.profileName || evolutionQrCache.profileName;
-          evolutionQrCache.profilePicUrl = rec.profilePicUrl || evolutionQrCache.profilePicUrl;
-          (appConfig.evolution as any).lastConnectedOwnerJid = rec.ownerJid;
-          savePersistedConfig();
-          // When a new WhatsApp phone number is linked, reset all previous Humano/AI-pause locks so every incoming chat starts cleanly with IA Activa!
-          if (isNewPhoneNumber || hadDifferentOwner) {
-            aiEnabledBySession.clear();
-            for (const c of conversations) {
-              c.aiEnabled = true;
+        if (rec) {
+          const recLoggedOut = isEvolutionInstanceLoggedOut(rec);
+          if (recLoggedOut) {
+            clearAllChatsOnWhatsAppDisconnect('logged_out', true);
+            return [];
+          }
+          if (rec.connectionStatus === 'open' && rec.ownerJid) {
+            const persistedOwner = (appConfig.evolution as any).lastConnectedOwnerJid || '';
+            if (rec.ownerJid !== evolutionQrCache.ownerJid || (persistedOwner && persistedOwner !== rec.ownerJid)) {
+              resetChatsForNewWhatsAppOwner(rec.ownerJid, rec.profileName, instance);
             }
-            savePersistedConversations();
-            resetAllPausedAiContactsInSupabase(appConfig.supabase?.url, appConfig.supabase?.anonKey).catch(() => {});
-            botStartupCutoffMs = getEffectiveCurrentDate().getTime() - 5000;
-            isFirstEvolutionSync = true;
+            evolutionQrCache.profileName = rec.profileName || evolutionQrCache.profileName;
+            evolutionQrCache.profilePicUrl = rec.profilePicUrl || evolutionQrCache.profilePicUrl;
+          } else if (rec.connectionStatus === 'close') {
+            evolutionQrCache.ownerJid = null;
           }
         }
       }
@@ -6942,6 +7026,99 @@ async function sendEvolutionMedia(
   }
 }
 
+async function sendOdooProductPhotoWithCaptionToConversation(
+  conv: Conversation,
+  product: ProductItem,
+  caption: string
+): Promise<{ ok: boolean; sentAsImage: boolean; imgDataUri?: string; messageId?: string }> {
+  if (isWhatsAppGroup(conv.sessionId) || isWhatsAppGroup(conv.customerPhone)) {
+    return { ok: false, sentAsImage: false };
+  }
+
+  const cleanPhone = (conv.customerPhone || '').replace(/\D/g, '');
+  const preferredLid =
+    lastInboundLidBySession.get(conv.sessionId) ||
+    (conv.sessionId.endsWith('@lid') ? conv.sessionId : '');
+  const relatedLid =
+    Array.from(relatedJidsBySession.get(conv.sessionId) || []).find(j => j.endsWith('@lid')) || '';
+  const standardPhoneJid =
+    cleanPhone.length >= 10 && cleanPhone.length <= 13
+      ? `${cleanPhone.length === 10 ? `1${cleanPhone}` : cleanPhone}@s.whatsapp.net`
+      : '';
+
+  let primaryTarget = '';
+  let fallbackTarget = '';
+  if (preferredLid && preferredLid.endsWith('@lid')) {
+    primaryTarget = preferredLid;
+    fallbackTarget = standardPhoneJid;
+  } else if (standardPhoneJid) {
+    primaryTarget = standardPhoneJid;
+    fallbackTarget = relatedLid;
+  } else {
+    primaryTarget = conv.sessionId || cleanPhone;
+  }
+
+  try {
+    const imgUrl = `https://todolapto.com.do/web/image/product.template/${product.id}/image_512`;
+    const imgRes = await fetch(imgUrl, { signal: AbortSignal.timeout(5500) });
+    if (imgRes.ok) {
+      const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+      const arrBuf = await imgRes.arrayBuffer();
+      if (contentType.startsWith('image/') && arrBuf.byteLength >= 1500) {
+        const base64 = Buffer.from(arrBuf).toString('base64');
+        const imgDataUri = `data:${contentType};base64,${base64}`;
+        const fileName = `${product.name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48)}.jpg`;
+
+        const trySendMedia = async (targetJid: string): Promise<{ ok: boolean; messageId?: string }> => {
+          const endpoint = `${appConfig.evolution.serverUrl}/message/sendMedia/${appConfig.evolution.instance}`;
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: appConfig.evolution.apiKey,
+            },
+            body: JSON.stringify({
+              number: targetJid.includes('@') ? targetJid : targetJid.replace(/\D/g, ''),
+              mediatype: 'image',
+              mimetype: contentType,
+              caption,
+              media: base64,
+              fileName,
+            }),
+          });
+          const bodyText = await res.text().catch(() => '');
+          let msgId: string | undefined;
+          try {
+            const parsed = JSON.parse(bodyText);
+            msgId = parsed?.key?.id || parsed?.data?.key?.id;
+          } catch {}
+          return { ok: res.ok, messageId: msgId };
+        };
+
+        let mediaResult = await trySendMedia(primaryTarget);
+        if (!mediaResult.ok && fallbackTarget && fallbackTarget !== primaryTarget) {
+          mediaResult = await trySendMedia(fallbackTarget);
+        }
+        if (mediaResult.ok) {
+          const contactKeys = getConversationContactKeys(conv);
+          const trimmedText = caption.trim();
+          for (const k of contactKeys) {
+            const cleanK = k.replace(/@.*$/, '').replace(/\D/g, '') || k;
+            recentOutboundDispatches.set(`${cleanK}::${trimmedText}`, Date.now());
+          }
+          console.log(`📸 [WhatsApp Product Photo Sent]: Foto de "${product.name}" entregada a ${conv.customerName}`);
+          return { ok: true, sentAsImage: true, imgDataUri, messageId: mediaResult.messageId };
+        }
+      }
+    }
+  } catch (err: any) {
+    console.warn(`[Odoo Product Photo Fallback to Text]: ${err?.message || err}`);
+  }
+
+  const textRes = await sendEvolutionMessageToConversation(conv, caption, 900, false);
+  return { ok: textRes.ok, sentAsImage: false, messageId: textRes.messageId };
+}
+
 async function sendEvolutionAudio(numberOrJid: string, base64Audio: string): Promise<boolean> {
   const target = numberOrJid.includes('@') ? numberOrJid : numberOrJid.replace(/\D/g, '');
   const cleanBase64 = base64Audio.replace(/^data:[^;]+;base64,/, '');
@@ -7395,108 +7572,199 @@ function extractBudgetQuery(text: string): { min: number; max: number; target: n
   return null;
 }
 
-// Helper: Detect brand or product line filter in customer message
+// Helper: Detect one OR MULTIPLE brands / product lines in customer message (e.g., "Dell o HP", "ThinkPad o Latitude", "Lenovo y Dell")
 function detectRequestedBrandOrLine(text: string): { label: string; matcher: (p: ProductItem) => boolean } | null {
   if (!text) return null;
-  const s = text.toLowerCase();
+  const s = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  const matched: Array<{ key: string; parentBrand?: string; label: string; matcher: (p: ProductItem) => boolean }> = [];
 
   // Specific sub-lines first
   if (/\bthinkpad\b/i.test(s)) {
-    return {
+    matched.push({
+      key: 'thinkpad',
+      parentBrand: 'lenovo',
       label: 'Lenovo ThinkPad',
       matcher: p => /thinkpad/i.test(p.name),
-    };
+    });
   }
   if (/\blatitude\b/i.test(s)) {
-    return {
+    matched.push({
+      key: 'latitude',
+      parentBrand: 'dell',
       label: 'Dell Latitude',
       matcher: p => /latitude/i.test(p.name),
-    };
+    });
+  }
+  if (/\binspiron\b/i.test(s)) {
+    matched.push({
+      key: 'inspiron',
+      parentBrand: 'dell',
+      label: 'Dell Inspiron',
+      matcher: p => /inspiron/i.test(p.name),
+    });
   }
   if (/\bprobook\b/i.test(s)) {
-    return {
+    matched.push({
+      key: 'probook',
+      parentBrand: 'hp',
       label: 'HP ProBook',
       matcher: p => /probook/i.test(p.name),
-    };
+    });
   }
   if (/\belitebook\b/i.test(s)) {
-    return {
+    matched.push({
+      key: 'elitebook',
+      parentBrand: 'hp',
       label: 'HP EliteBook',
       matcher: p => /elitebook/i.test(p.name),
-    };
+    });
+  }
+  if (/\benvy\b/i.test(s)) {
+    matched.push({
+      key: 'envy',
+      parentBrand: 'hp',
+      label: 'HP Envy',
+      matcher: p => /envy/i.test(p.name),
+    });
+  }
+  if (/\bzbook\b/i.test(s)) {
+    matched.push({
+      key: 'zbook',
+      parentBrand: 'hp',
+      label: 'HP ZBook',
+      matcher: p => /zbook/i.test(p.name),
+    });
   }
   if (/\bideapad\b/i.test(s)) {
-    return {
+    matched.push({
+      key: 'ideapad',
+      parentBrand: 'lenovo',
       label: 'Lenovo IdeaPad',
       matcher: p => /ideapad/i.test(p.name),
-    };
+    });
   }
-  if (/\bchromebook\b|\bchrobook\b/i.test(s)) {
-    return {
+  if (/\byoga\b/i.test(s)) {
+    matched.push({
+      key: 'yoga',
+      parentBrand: 'lenovo',
+      label: 'Lenovo Yoga',
+      matcher: p => /yoga/i.test(p.name),
+    });
+  }
+  if (/\bchromebook\b|\bchrobook\b/i.test(s) && !/\b(sin|no|ni|menos|excepto)\s+(?:las\s+|los\s+)?(?:chromebooks?|chrobooks?)\b/i.test(s)) {
+    matched.push({
+      key: 'chromebook',
       label: 'Chromebooks',
       matcher: p => /chromebook|chrobook|c203x|c771/i.test(`${p.name} ${p.description_sale || ''}`),
-    };
+    });
   }
 
-  // Major Brands
-  if (/\bdell\b/i.test(s)) {
-    return {
-      label: 'Marca Dell',
+  const hasSublineFor = (brandKey: string) => matched.some(m => m.parentBrand === brandKey);
+
+  // Major Brands (support combining multiple brands with OR, e.g. "Dell o HP", "HP, Dell y Lenovo")
+  if (/\bdell\b/i.test(s) && !hasSublineFor('dell')) {
+    matched.push({
+      key: 'dell',
+      label: 'Dell',
       matcher: p => (p.brand || '').toLowerCase() === 'dell' || /\bdell\b|\blatitude\b|\binspiron\b/i.test(p.name),
-    };
+    });
   }
-  if (/\blenovo\b/i.test(s)) {
-    return {
-      label: 'Marca Lenovo',
+  if (/\blenovo\b/i.test(s) && !hasSublineFor('lenovo')) {
+    matched.push({
+      key: 'lenovo',
+      label: 'Lenovo',
       matcher: p =>
         ((p.brand || '').toLowerCase() === 'lenovo' || /\blenovo\b|\bthinkpad\b|\bideapad\b|\byoga\b|\bthinkcentro\b/i.test(p.name)) &&
         !/\bedu\s*gear\b/i.test(p.name),
-    };
+    });
   }
-  if (/\bhp\b|\bhewlett\b/i.test(s)) {
-    return {
-      label: 'Marca HP',
-      matcher: p => (p.brand || '').toLowerCase() === 'hp' || /\bhp\b|\bprobook\b|\belitebook\b|\benvy\b|\bstream\b/i.test(p.name),
-    };
+  if (/\b(hp|hewlett)\b/i.test(s) && !hasSublineFor('hp')) {
+    matched.push({
+      key: 'hp',
+      label: 'HP',
+      matcher: p => (p.brand || '').toLowerCase() === 'hp' || /\bhp\b|\bprobook\b|\belitebook\b|\benvy\b|\bzbook\b|\bstream\b|\bpavilion\b|\bvictus\b/i.test(p.name),
+    });
   }
   if (/\basus\b/i.test(s)) {
-    return {
-      label: 'Marca Asus',
-      matcher: p => (p.brand || '').toLowerCase() === 'asus' || /\basus\b|\bc203x\b/i.test(p.name),
-    };
+    matched.push({
+      key: 'asus',
+      label: 'Asus',
+      matcher: p => (p.brand || '').toLowerCase() === 'asus' || /\basus\b|\bc203x\b|\bvivobook\b|\bzenbook\b|\btuf\b|\brog\b/i.test(p.name),
+    });
   }
   if (/\bacer\b/i.test(s)) {
-    return {
-      label: 'Marca Acer',
-      matcher: p => (p.brand || '').toLowerCase() === 'acer' || /\bacer\b|\bc771\b/i.test(p.name),
-    };
+    matched.push({
+      key: 'acer',
+      label: 'Acer',
+      matcher: p => (p.brand || '').toLowerCase() === 'acer' || /\bacer\b|\bc771\b|\bc730\b|\baspire\b|\bnitro\b|\bpredator\b/i.test(p.name),
+    });
   }
   if (/\bmacbook\b/i.test(s) || (/\bmac\b/i.test(s) && !/\b(cargador|cable|funda|adaptador)\b/i.test(s))) {
-    return {
-      label: 'Marca Apple / MacBook',
+    matched.push({
+      key: 'macbook',
+      parentBrand: 'apple',
+      label: 'Apple / MacBook',
       matcher: p => p.category === 'laptop' && /\b(macbook|apple)\b/i.test(p.name),
-    };
+    });
   }
-  if (/\bapple\b/i.test(s)) {
-    return {
-      label: 'Marca Apple',
+  if (/\bapple\b/i.test(s) && !hasSublineFor('apple')) {
+    matched.push({
+      key: 'apple',
+      label: 'Apple',
       matcher: p => (p.brand || '').toLowerCase() === 'apple' || /\bapple\b|\bmacbook\b|\bipad\b|\biphone\b/i.test(p.name),
-    };
+    });
   }
   if (/\bsamsung\b/i.test(s)) {
-    return {
-      label: 'Marca Samsung',
+    matched.push({
+      key: 'samsung',
+      label: 'Samsung',
       matcher: p => (p.brand || '').toLowerCase() === 'samsung' || /\bsamsung\b/i.test(p.name),
-    };
+    });
+  }
+  if (/\bmsi\b/i.test(s)) {
+    matched.push({
+      key: 'msi',
+      label: 'MSI',
+      matcher: p => (p.brand || '').toLowerCase() === 'msi' || /\bmsi\b/i.test(p.name),
+    });
+  }
+  if (/\btoshiba\b|\bdynabook\b/i.test(s)) {
+    matched.push({
+      key: 'toshiba',
+      label: 'Toshiba',
+      matcher: p => (p.brand || '').toLowerCase() === 'toshiba' || /\btoshiba\b|\bdynabook\b/i.test(p.name),
+    });
+  }
+  if (/\bsurface\b/i.test(s)) {
+    matched.push({
+      key: 'surface',
+      label: 'Microsoft Surface',
+      matcher: p => /\bsurface\b/i.test(p.name),
+    });
   }
   if (/\bedu\s*gear\b/i.test(s)) {
-    return {
+    matched.push({
+      key: 'edugear',
       label: 'EDU GEAR',
       matcher: p => /\bedu\s*gear\b/i.test(p.name),
-    };
+    });
   }
 
-  return null;
+  if (matched.length === 0) return null;
+  if (matched.length === 1) {
+    return {
+      label: matched[0].label,
+      matcher: matched[0].matcher,
+    };
+  }
+  return {
+    label: matched.map(m => m.label).join(' / '),
+    matcher: p => matched.some(m => m.matcher(p)),
+  };
 }
 
 // Helper: Detect Use Case (Oficina/Trabajo, Gaming/Juegos, Estudios/Escuela, Programación/Diseño)
@@ -7884,19 +8152,36 @@ function hasSpecificModelCodeInText(raw: string): boolean {
 
 function isPositionalOrNumberSelection(raw: string): boolean {
   if (!raw) return false;
-  const s = raw.trim().toLowerCase();
+  const s = raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  // Never treat filter/search/negation messages as a single positional catalog selection
+  // (e.g. "Entre las primera opciones que vi no veo ninguna i7 solo kiero ver los modelos que tienes en i7", "laptop de segunda mano", "8va generacion")
   if (
-    /\b(la\s*[uú]ltima|el\s*[uú]ltimo|la\s*pen[uú]ltima|el\s*pen[uú]ltimo|la\s*primera|el\s*primero|la\s*segunda|el\s*segundo|la\s*tercera|el\s*tercero|la\s*cuarta|el\s*cuarto|la\s*quinta|el\s*quinto|la\s*sexta|el\s*sexto|la\s*s[eé]ptima|el\s*s[eé]ptimo|la\s*octava|el\s*octavo|la\s*novena|el\s*noveno|la\s*d[eé]cima|el\s*d[eé]cimo|[uú]ltima\s*opci[oó]n|primera\s*opci[oó]n|segunda\s*opci[oó]n|tercera\s*opci[oó]n)\b/i.test(
+    /\b(no\s+veo\s+ningun[oa]|solo\s+(?:quiero|kiero)\s+ver|los\s+modelos\s+que\s+tienes|las\s+opciones\s+que\s+tienes|entre\s+las\s+primeras?|las\s+primeras?\s+opciones|primera\s+vez|primera\s+mano|segunda\s+mano|ultima\s+generacion|primero\s+dime|primero\s+quiero)\b/i.test(
+      s
+    ) ||
+    detectRequestedSpecs(s).length > 0 ||
+    Boolean(detectRequestedBrandOrLine(s))
+  ) {
+    return false;
+  }
+
+  if (
+    /\b(la\s*ultima|el\s*ultimo|la\s*penultima|el\s*penultimo|la\s*primera|el\s*primero|la\s*segunda|el\s*segundo|la\s*tercera|el\s*tercero|la\s*cuarta|el\s*cuarto|la\s*quinta|el\s*quinto|la\s*sexta|el\s*sexto|la\s*septima|el\s*septimo|la\s*octava|el\s*octavo|la\s*novena|el\s*noveno|la\s*decima|el\s*decimo|ultima\s*opcion|primera\s*opcion|segunda\s*opcion|tercera\s*opcion)\b/i.test(
       s
     )
   ) {
     return true;
   }
-  if (/^\s*(?:la|el|opci[oó]n|modelo|n[uú]mero|numero|item|#)?\s*#?(\d{1,2})\s*[.!?]?\s*$/i.test(s)) {
+  if (/^\s*(?:la|el|opcion|modelo|numero|item|#)?\s*#?(\d{1,2})\s*[.!?]?\s*$/i.test(s)) {
     return true;
   }
   if (
-    /\b(?:la|el|opci[oó]n|modelo|n[uú]mero|numero|#)\s*#?(\d{1,2})\b(?!\s*(?:gb|tb|ram|ssd|hdd|pulgadas|mil|k|pesos|dop|generaci[oó]n|gen|n[uú]cleos|meses|a[ñn]os|unidades|horas|am|pm))/i.test(
+    /\b(?:la|el|opcion|modelo|numero|#)\s*#?(\d{1,2})\b(?!\s*(?:gb|tb|ram|ssd|hdd|pulgadas|mil|k|pesos|dop|generacion|gen|nucleos|meses|anos|unidades|horas|am|pm))/i.test(
       s
     )
   ) {
@@ -7905,65 +8190,258 @@ function isPositionalOrNumberSelection(raw: string): boolean {
   return false;
 }
 
-// Search all Odoo products dynamically based on customer message, brand, budget, condition & use case
-function detectRequestedSpecs(text: string): Array<{ label: string; matcher: (p: ProductItem) => boolean }> {
+type SpecFilterGroup = 'cpu' | 'cpuGen' | 'ram' | 'storage' | 'formFactor' | 'gpu' | 'tier';
+interface RequestedSpecFilter {
+  group: SpecFilterGroup;
+  label: string;
+  matcher: (p: ProductItem) => boolean;
+  sortBestFirst?: boolean;
+}
+
+function isBasicOrLowEndLaptop(p: ProductItem): boolean {
+  const hay = `${p.name} ${p.description_sale || ''} ${p.specsSummary || ''} ${p.odooCategory || ''}`.toLowerCase();
+  if (
+    /\b(chromebook|chrobook|celeron|pentium|armv7|mediatek|mediatk|atom|edu\s*gear|hp\s*stream|c203x|c771|c730|p22t|3100|100e|n23|11e|x131e|a4-\d)\b/i.test(
+      hay
+    )
+  ) {
+    return true;
+  }
+  const hasCoreOrRyzen = /\b(?:core\s*|c)?i[3579]\b|\bi[3579][-\s]?\d|\bryzen\s*[3579]?\b|\bapple\s*m[1234]\b/i.test(hay);
+  return !hasCoreOrRyzen && p.list_price < 11000;
+}
+
+function computeLaptopPerformanceScore(p: ProductItem): number {
+  const hay = `${p.name} ${p.description_sale || ''} ${p.specsSummary || ''}`.toLowerCase();
+  let score = 0;
+  if (isBasicOrLowEndLaptop(p)) score -= 500;
+  if (/\b(?:core\s*|c)?i9\b|\bi9[-\s]?\d|\bryzen\s*9\b/i.test(hay)) score += 900;
+  else if (/\b(?:core\s*|c)?i7\b|\bi7[-\s]?\d|\bryzen\s*7\b/i.test(hay)) score += 700;
+  else if (/\b(?:core\s*|c)?i5\b|\bi5[-\s]?\d|\bryzen\s*5\b/i.test(hay)) score += 500;
+  else if (/\b(?:core\s*|c)?i3\b|\bi3[-\s]?\d|\bryzen\s*3\b/i.test(hay)) score += 300;
+
+  // CPU generation boost (13th > 12th > 11th > 10th > 9th > 8th > 7th > 6th)
+  const genModelMatch = hay.match(/\bi[3579][-\s]?(1[0-4]|[4-9])\d{2,3}/i);
+  if (genModelMatch) {
+    score += parseInt(genModelMatch[1], 10) * 15;
+  }
+  if (/\b32\s*gb(?:\s*(?:de\s*)?ram)?\b(?!\s*(?:ssd|emmc|hdd))/i.test(hay)) score += 90;
+  else if (/\b16\s*gb(?:\s*(?:de\s*)?ram)?\b(?!\s*(?:ssd|emmc|hdd))/i.test(hay)) score += 60;
+  else if (/\b8\s*gb(?:\s*(?:de\s*)?ram)?\b(?!\s*(?:ssd|emmc|hdd))/i.test(hay)) score += 25;
+
+  if (/\b(rtx|gtx|nvidia|quadro|radeon)\b/i.test(hay)) score += 120;
+  if (/\b(1\s*tb|512\s*gb)\b/i.test(hay)) score += 25;
+  else if (/\b256\s*gb\b/i.test(hay)) score += 15;
+
+  // Tie-break gently by price (higher tier first)
+  score += Math.min(200, Math.floor((p.list_price || 0) / 250));
+  return score;
+}
+
+// Search all Odoo products dynamically based on customer message, brand, budget, condition, CPU, RAM, storage & quality tier
+function detectRequestedSpecs(text: string): RequestedSpecFilter[] {
   const norm = (text || '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
-  const specs: Array<{ label: string; matcher: (p: ProductItem) => boolean }> = [];
+  const specs: RequestedSpecFilter[] = [];
   const haystack = (p: ProductItem) =>
     `${p.name} ${p.description_sale || ''} ${p.specsSummary || ''} ${p.odooCategory || ''}`
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '');
 
-  if (/\b(?:core\s*)?i7\b/i.test(norm)) {
-    specs.push({ label: 'Intel Core i7', matcher: p => /\bi7\b|\bi7-\d/i.test(haystack(p)) });
-  }
-  if (/\b(?:core\s*)?i5\b/i.test(norm)) {
-    specs.push({ label: 'Intel Core i5', matcher: p => /\bi5\b|\bi5-\d/i.test(haystack(p)) });
-  }
-  if (/\b(?:core\s*)?i3\b/i.test(norm)) {
-    specs.push({ label: 'Intel Core i3', matcher: p => /\bi3\b|\bi3-\d/i.test(haystack(p)) });
-  }
-  if (/\b(?:core\s*)?i9\b/i.test(norm)) {
-    specs.push({ label: 'Intel Core i9', matcher: p => /\bi9\b|\bi9-\d/i.test(haystack(p)) });
-  }
-  if (/\bryzen\b/i.test(norm)) {
-    specs.push({ label: 'AMD Ryzen', matcher: p => /\bryzen\b/i.test(haystack(p)) });
-  }
-  if (/\bceleron\b/i.test(norm)) {
-    specs.push({ label: 'Intel Celeron', matcher: p => /\bceleron\b/i.test(haystack(p)) });
-  }
-  if (/\b16\s*gb\b/i.test(norm)) {
+  // --- CPU Group (multiple CPUs in one query e.g. "i5 o i7" are combined with OR) ---
+  if (/\b(?:intel\s*)?(?:core\s*)?i9\b|\bci9\b/i.test(norm)) {
     specs.push({
+      group: 'cpu',
+      label: 'Intel Core i9',
+      matcher: p => /\b(?:core\s*|c)?i9\b|\bi9[-\s]?\d/i.test(haystack(p)),
+      sortBestFirst: true,
+    });
+  }
+  if (/\b(?:intel\s*)?(?:core\s*)?i7\b|\bci7\b/i.test(norm)) {
+    specs.push({
+      group: 'cpu',
+      label: 'Intel Core i7',
+      matcher: p => /\b(?:core\s*|c)?i7\b|\bi7[-\s]?\d/i.test(haystack(p)),
+      sortBestFirst: true,
+    });
+  }
+  if (/\b(?:intel\s*)?(?:core\s*)?i5\b|\bci5\b/i.test(norm)) {
+    specs.push({
+      group: 'cpu',
+      label: 'Intel Core i5',
+      matcher: p => /\b(?:core\s*|c)?i5\b|\bi5[-\s]?\d/i.test(haystack(p)),
+    });
+  }
+  if (/\b(?:intel\s*)?(?:core\s*)?i3\b|\bci3\b/i.test(norm)) {
+    specs.push({
+      group: 'cpu',
+      label: 'Intel Core i3',
+      matcher: p => /\b(?:core\s*|c)?i3\b|\bi3[-\s]?\d/i.test(haystack(p)),
+    });
+  }
+
+  let matchedSpecificRyzen = false;
+  for (const rTier of ['9', '7', '5', '3']) {
+    if (new RegExp(`\\bryzen\\s*${rTier}\\b`, 'i').test(norm)) {
+      matchedSpecificRyzen = true;
+      specs.push({
+        group: 'cpu',
+        label: `AMD Ryzen ${rTier}`,
+        matcher: p => new RegExp(`\\bryzen\\s*${rTier}\\b`, 'i').test(haystack(p)),
+        sortBestFirst: rTier === '7' || rTier === '9',
+      });
+    }
+  }
+  if (!matchedSpecificRyzen && /\bryzen\b/i.test(norm)) {
+    specs.push({
+      group: 'cpu',
+      label: 'AMD Ryzen',
+      matcher: p => /\bryzen\b/i.test(haystack(p)),
+      sortBestFirst: true,
+    });
+  }
+  if (/\bceleron\b/i.test(norm) && !/\b(sin|no|ni|menos)\s+celeron\b/i.test(norm)) {
+    specs.push({
+      group: 'cpu',
+      label: 'Intel Celeron',
+      matcher: p => /\bceleron\b/i.test(haystack(p)),
+    });
+  }
+  if (/\bpentium\b/i.test(norm) && !/\b(sin|no|ni|menos)\s+pentium\b/i.test(norm)) {
+    specs.push({
+      group: 'cpu',
+      label: 'Intel Pentium',
+      matcher: p => /\bpentium|pentioum\b/i.test(haystack(p)),
+    });
+  }
+  if (/\b(?:chip\s*|apple\s*)?m[1234]\b/i.test(norm)) {
+    const mVer = norm.match(/\b(?:chip\s*|apple\s*)?(m[1234])\b/i)?.[1]?.toUpperCase() || 'M1';
+    specs.push({
+      group: 'cpu',
+      label: `Apple ${mVer}`,
+      matcher: p => new RegExp(`\\b${mVer.toLowerCase()}\\b`, 'i').test(haystack(p)),
+      sortBestFirst: true,
+    });
+  }
+
+  // --- CPU Generation Group (e.g. "8va gen", "10ma generacion", "11va") ---
+  const genPatterns: Array<{ gen: number; regex: RegExp; label: string }> = [
+    { gen: 6, regex: /\b(6ta|sexta)\s*(?:gen|generacion)?\b/i, label: '6ta Gen' },
+    { gen: 7, regex: /\b(7ma|septima)\s*(?:gen|generacion)?\b/i, label: '7ma Gen' },
+    { gen: 8, regex: /\b(8va|octava)\s*(?:gen|generacion)?\b/i, label: '8va Gen' },
+    { gen: 9, regex: /\b(9na|novena)\s*(?:gen|generacion)?\b/i, label: '9na Gen' },
+    { gen: 10, regex: /\b(10ma|decima)\s*(?:gen|generacion)?\b/i, label: '10ma Gen' },
+    { gen: 11, regex: /\b(11va|11ma|onceava|undecima)\s*(?:gen|generacion)?\b/i, label: '11va Gen' },
+    { gen: 12, regex: /\b(12va|doceava|duodecima)\s*(?:gen|generacion)?\b/i, label: '12va Gen' },
+    { gen: 13, regex: /\b(13va|treceava)\s*(?:gen|generacion)?\b/i, label: '13va Gen' },
+  ];
+  for (const gp of genPatterns) {
+    if (gp.regex.test(norm) && /\b(gen|generacion|i[3579]|core|laptop|lapto|computadora|procesador)\b/i.test(norm)) {
+      specs.push({
+        group: 'cpuGen',
+        label: gp.label,
+        matcher: p => {
+          const h = haystack(p);
+          return (
+            new RegExp(`\\bi[3579][-\\s]?${gp.gen}\\d{2,3}\\b`, 'i').test(h) ||
+            new RegExp(`\\b${gp.gen}(?:ta|ma|va|na)\\s*\\.?\\s*gen`, 'i').test(h)
+          );
+        },
+        sortBestFirst: gp.gen >= 8,
+      });
+    }
+  }
+
+  // --- RAM Group ---
+  if (/\b16\s*gb\b(?!\s*(?:ssd|emmc|hdd|disco|almacenamiento))/i.test(norm)) {
+    specs.push({
+      group: 'ram',
       label: '16GB RAM',
       matcher: p =>
         /\b16\s*gb(?:\s*(?:de\s*)?ram)?\b(?!\s*(?:ssd|emmc|hdd|disco|almacenamiento))/i.test(haystack(p)) &&
-        !/chromebook|chrobook/i.test(p.name),
+        !isBasicOrLowEndLaptop(p),
+      sortBestFirst: true,
     });
   }
-  if (/\b32\s*gb\b/i.test(norm)) {
+  if (/\b32\s*gb\b(?!\s*(?:ssd|emmc|hdd|disco|almacenamiento))/i.test(norm)) {
     specs.push({
+      group: 'ram',
       label: '32GB RAM',
       matcher: p =>
         /\b32\s*gb(?:\s*(?:de\s*)?ram)?\b(?!\s*(?:ssd|emmc|hdd|disco|almacenamiento))/i.test(haystack(p)) &&
-        !/chromebook|chrobook/i.test(p.name),
+        !isBasicOrLowEndLaptop(p),
+      sortBestFirst: true,
     });
   }
+
+  // --- Storage Group ---
   if (/\b512\s*gb\b/i.test(norm)) {
-    specs.push({ label: '512GB SSD', matcher: p => /\b512\s*gb\b/i.test(haystack(p)) });
+    specs.push({
+      group: 'storage',
+      label: '512GB SSD',
+      matcher: p => /\b512\s*gb\b/i.test(haystack(p)),
+    });
   }
   if (/\b1\s*tb\b/i.test(norm)) {
-    specs.push({ label: '1TB', matcher: p => /\b1\s*tb\b/i.test(haystack(p)) });
+    specs.push({
+      group: 'storage',
+      label: '1TB',
+      matcher: p => /\b1\s*tb\b/i.test(haystack(p)),
+    });
   }
+
+  // --- Form Factor & GPU ---
   if (/\b(?:touch|tactil|2\s*en\s*1|x360|yoga)\b/i.test(norm)) {
-    specs.push({ label: 'Touch / 2 en 1', matcher: p => /\b(?:touch|tactil|2\s*en\s*1|x360|yoga|convertible)\b/i.test(haystack(p)) });
+    specs.push({
+      group: 'formFactor',
+      label: 'Touch / 2 en 1',
+      matcher: p => /\b(?:touch|tactil|2\s*en\s*1|x360|yoga|convertible)\b/i.test(haystack(p)),
+    });
   }
-  if (/\b(?:nvidia|gtx|rtx|dedicada|tarjeta\s+de\s+video)\b/i.test(norm)) {
-    specs.push({ label: 'Gráficos NVIDIA / Dedicada', matcher: p => /\b(?:nvidia|gtx|rtx|quadro|radeon)\b/i.test(haystack(p)) });
+  if (/\b(?:nvidia|gtx|rtx|dedicada|tarjeta\s+de\s+video|tarjeta\s+grafica)\b/i.test(norm)) {
+    specs.push({
+      group: 'gpu',
+      label: 'Gráficos NVIDIA / Dedicada',
+      matcher: p => /\b(?:nvidia|gtx|rtx|quadro|radeon)\b/i.test(haystack(p)),
+      sortBestFirst: true,
+    });
   }
+
+  // --- Performance / Quality Tier Group ("laptops buenas", "gama alta", "gama media", "no baja gama", "potentes", "mejores") ---
+  const asksHighOrGoodTier =
+    /\b(gama\s*alta|alta\s*gama|gama\s*media|media\s*alta|baja\s*gama|laptops?\s+buenas?|laptos?\s+buenas?|computadoras?\s+buenas?|buenas?\s+laptops?|buena\s+laptop|las\s+mejores|mejores\s+laptops?|mas\s+buenas?|mas\s+potentes?|potente|potentes|rapida|rapidas|profesional|profesionales|alto\s+rendimiento|sin\s+chromebooks?|no\s+chromebooks?|que\s+no\s+sean\s+basicas)\b/i.test(
+      norm
+    );
+  const hasExplicitCpuAlready = specs.some(sf => sf.group === 'cpu');
+  if (asksHighOrGoodTier && !hasExplicitCpuAlready) {
+    const strictlyHighTier = /\b(gama\s*alta|alta\s*gama|muy\s+baja\s+gama|las\s+mejores|mas\s+potentes?|alto\s+rendimiento|profesional|profesionales)\b/i.test(
+      norm
+    );
+    specs.push({
+      group: 'tier',
+      label: strictlyHighTier ? 'Gama Media-Alta / Alto Rendimiento (Core i5 / i7)' : 'Gama Media y Alta (Core i5 / i7 / Empresariales)',
+      matcher: p => {
+        if (p.category !== 'laptop') return false;
+        if (isBasicOrLowEndLaptop(p)) return false;
+        const h = haystack(p);
+        if (strictlyHighTier) {
+          return (
+            /\b(?:core\s*|c)?i[579]\b|\bi[579][-\s]?\d|\bryzen\s*[579]\b/i.test(h) &&
+            p.list_price >= 14500
+          );
+        }
+        return (
+          /\b(?:core\s*|c)?i[3579]\b|\bi[3579][-\s]?\d|\bryzen\s*[3579]\b/i.test(h) &&
+          p.list_price >= 12000
+        );
+      },
+      sortBestFirst: true,
+    });
+  }
+
   return specs;
 }
 
@@ -8130,7 +8608,7 @@ function getRelevantProductsHighlight(
 
   // Operational store question guard: NEVER search or inject catalog for operational queries (hours, location, delivery, warranty)
   const isOperationalQuestion = /\b(laborando|laboran|laborar|trabajando|trabajan|abierto|abiertos|abierta|abiertas|cerrado|cerrados|abren|cierran|horario|horarios|ubicacion|ubicación|ubicados|donde estan|direccion|dirección|hacen envios|delivery|garantia|garantía)\b/i.test(`${cleanLatest} ${fullContextText}`);
-  const hasExplicitProductWord = /\b(laptop|laptops|lapto|computadora|computadoras|impresora|impresoras|monitor|monitores|disco|ssd|ram|cargador|bateria|pantalla|teclado|mouse|probook|thinkpad|latitude|elitebook|optiplex|core\s*i[3579]|celeron|ryzen)\b/i.test(`${cleanLatest} ${fullContextText}`);
+  const hasExplicitProductWord = /\b(laptop|laptops|lapto|laptos|computadora|computadoras|impresora|impresoras|monitor|monitores|disco|ssd|ram|cargador|bateria|pantalla|teclado|mouse|probook|thinkpad|latitude|elitebook|ideapad|optiplex|(?:core\s*)?i[3579]|celeron|ryzen|dell|hp|lenovo|asus|acer|macbook)\b/i.test(`${cleanLatest} ${fullContextText}`);
 
   if (isOperationalQuestion && !hasExplicitProductWord) {
     return '';
@@ -8386,16 +8864,28 @@ ${itemsListFormatted}${catalogFooter}
       );
     }
   } else if (!isSingleModelOrSelection && (brandFilter || budgetFilter || useCaseFilter || wantsOnlyNew || specFilters.length > 0)) {
-    // 3. Apply Combined or Individual Smart Filters for Laptops (Brand, Budget, Use Case, Specs/CPU/RAM/SSD)
+    // 3. Apply Combined or Individual Smart Filters for Laptops (Grouped Specs OR within group / AND across groups, Multi-Brand, Budget, Use Case, Quality Tier)
     hasPrimaryFilterSection = true;
     let filtered = [...laptopsInStock];
     const activeFilterLabels: string[] = [];
 
-    if (specFilters.length > 0) {
-      for (const sf of specFilters) {
-        filtered = filtered.filter(sf.matcher);
-        activeFilterLabels.push(sf.label);
-      }
+    // Group specFilters by dimension so e.g. "i5 o i7" is OR within 'cpu', while "i7 + 16GB RAM + Dell" is AND across groups
+    const specGroups = new Map<SpecFilterGroup, RequestedSpecFilter[]>();
+    for (const sf of specFilters) {
+      const arr = specGroups.get(sf.group) || [];
+      arr.push(sf);
+      specGroups.set(sf.group, arr);
+    }
+
+    const hasCpuFilter = specGroups.has('cpu');
+    const shouldSortBestFirst =
+      specFilters.some(sf => sf.sortBestFirst) ||
+      useCaseFilter?.id === 'gaming' ||
+      useCaseFilter?.id === 'programacion';
+
+    for (const [, groupItems] of specGroups.entries()) {
+      filtered = filtered.filter(p => groupItems.some(sf => sf.matcher(p)));
+      activeFilterLabels.push(groupItems.map(sf => sf.label).join(' / '));
     }
     if (brandFilter) {
       filtered = filtered.filter(brandFilter.matcher);
@@ -8417,13 +8907,37 @@ ${itemsListFormatted}${catalogFooter}
       }
     }
 
-    // If combined filters were too strict and yielded 0, relax to upgradable laptops (when asking 16GB/32GB/512GB/1TB) or the primary filter
-    const asksUpgradeableRamOrSsd = specFilters.some(sf => /16GB RAM|32GB RAM|512GB SSD|1TB/i.test(sf.label));
+    // If combined filters were too strict and yielded 0, handle gracefully WITHOUT dumping unrelated low-end Chromebooks
+    const asksUpgradeableRamOrSsd = specFilters.some(sf => sf.group === 'ram' || sf.group === 'storage');
+    let partialAlternativeNote = '';
     if (filtered.length === 0 && asksUpgradeableRamOrSsd) {
-      const baseUpgradable = laptopsInStock.filter(p => p.list_price >= 11000 && !/chromebook|chrobook|celeron/i.test(p.name));
-      filtered = (baseUpgradable.length > 0 ? baseUpgradable : laptopsInStock).slice(0, 8);
-      activeFilterLabels.push('Ampliables en tienda/taller a 16GB/32GB RAM y SSD');
-    } else if (filtered.length === 0) {
+      // Keep CPU and Brand filters if present, only relax RAM/SSD to upgradable laptops
+      let baseUpgradable = laptopsInStock.filter(p => !isBasicOrLowEndLaptop(p) && p.list_price >= 11000);
+      if (specGroups.has('cpu')) {
+        const cpuItems = specGroups.get('cpu')!;
+        const cpuMatch = baseUpgradable.filter(p => cpuItems.some(sf => sf.matcher(p)));
+        if (cpuMatch.length > 0) baseUpgradable = cpuMatch;
+      }
+      if (brandFilter) {
+        const bMatch = baseUpgradable.filter(brandFilter.matcher);
+        if (bMatch.length > 0) baseUpgradable = bMatch;
+      }
+      filtered = baseUpgradable.slice(0, 8);
+      if (filtered.length > 0) {
+        activeFilterLabels.push('Ampliables en tienda/taller a 16GB/32GB RAM y SSD');
+      }
+    } else if (filtered.length === 0 && hasCpuFilter && brandFilter) {
+      // Customer asked e.g. "HP i7" and we have no HP i7 -> check if we have that CPU in another brand so AI can mention it honestly
+      const cpuItems = specGroups.get('cpu')!;
+      const otherBrandSameCpu = laptopsInStock.filter(p => cpuItems.some(sf => sf.matcher(p)));
+      if (otherBrandSameCpu.length > 0) {
+        otherBrandSameCpu.sort((a, b) => computeLaptopPerformanceScore(b) - computeLaptopPerformanceScore(a));
+        partialAlternativeNote = `\n💡 ALTERNATIVA REAL EN OTRA MARCA CON ESE PROCESADOR (${cpuItems.map(c => c.label).join(' / ')}):\n${otherBrandSameCpu
+          .slice(0, 4)
+          .map((p, idx) => formatWhatsAppProductBlock(p, idx))
+          .join('\n\n')}`;
+      }
+    } else if (filtered.length === 0 && !hasCpuFilter) {
       if (brandFilter) {
         filtered = laptopsInStock.filter(brandFilter.matcher);
         if (filtered.length === 0 && !/macbook/i.test(brandFilter.label) && genericFamily?.id !== 'laptop' && !useCaseFilter) {
@@ -8438,13 +8952,17 @@ ${itemsListFormatted}${catalogFooter}
       }
     }
 
-    filtered.sort((a, b) => a.list_price - b.list_price);
+    if (shouldSortBestFirst) {
+      filtered.sort((a, b) => computeLaptopPerformanceScore(b) - computeLaptopPerformanceScore(a) || b.list_price - a.list_price);
+    } else {
+      filtered.sort((a, b) => a.list_price - b.list_price);
+    }
 
     if (filtered.length > 0) {
       const filterTitle = activeFilterLabels.join(' + ');
       const readyFilteredList =
         filtered.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join('\n\n') +
-        `\n\n*¿Cuál de estas ${filtered.length} opciones va mejor con tu presupuesto, o prefieres pasar por nuestra tienda en la Av. Charles de Gaulle #133 para probarlas en persona?* 🛒`;
+        `\n\n*¿Cuál de estas ${filtered.length} opciones va mejor con lo que buscas, o prefieres pasar por nuestra tienda en la Av. Charles de Gaulle #133 para probarlas en persona?* 🛒`;
 
       sections.push(
         `=== 🎯 FILTRO ESTRICTO ACTIVO (${filterTitle}) — MOSTRAR TODOS ESTOS ${filtered.length} MODELOS ===
@@ -8452,11 +8970,12 @@ ${itemsListFormatted}${catalogFooter}
 El cliente solicitó un filtro específico (${filterTitle}).
 ${useCaseFilter ? `💡 Argumento de venta para este uso: ${useCaseFilter.pitch}\n` : ''}1. Debes enviar TODOS estos ${filtered.length} productos filtrados completos (del *1.* al *${filtered.length}.* sin omitir ninguno).
 2. Incluye en cada opción su precio en RD$, stock, condición, especificaciones clave y su link directo sin corchetes Markdown.
+3. PROHIBIDO agregar Chromebooks o equipos de gama baja que NO estén en esta lista filtrada.
 
 LISTA FILTRADA COMPLETA PARA ENVIAR AL CLIENTE (${filtered.length} opciones):
 
 <!-- [CATALOG_BLOCK_START] -->
-¡Claro! Aquí tienes todas las opciones disponibles en stock (${filterTitle}):
+¡Claro! Aquí tienes las opciones disponibles en stock para *${filterTitle}* (${filtered.length} ${filtered.length === 1 ? 'modelo' : 'modelos'}):
 
 ${readyFilteredList}
 <!-- [CATALOG_BLOCK_END] -->`
@@ -8464,9 +8983,9 @@ ${readyFilteredList}
     } else {
       sections.push(
         `=== ⚠️ SIN COINCIDENCIAS EXACTAS PARA EL FILTRO (${activeFilterLabels.join(' + ')}) — PASO 1 OBLIGATORIO ===
-🚨 INSTRUCCIÓN ESTRICTA (NO ENVÍES LISTAS LARGAS DE OTROS PRODUCTOS AÚN):
-1. Explícale cordialmente al cliente que en este momento **no tenemos disponible un equipo con esa combinación (${activeFilterLabels.join(' + ')})** en nuestro inventario actual.
-2. Dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca y pregúntale **si quiere que le contacte con un técnico para que verifique si se lo consigue** (o si prefiere ver otras alternativas que sí tenemos en stock).`
+🚨 INSTRUCCIÓN ESTRICTA (PROHIBIDO ENVIAR EL CATÁLOGO COMPLETO DE 30 LAPTOPS O CHROMEBOOKS):
+1. Explícale cordialmente al cliente que en este momento **no tenemos disponible un equipo con esa combinación exacta (${activeFilterLabels.join(' + ')})** en nuestro inventario actual.
+2. ${partialAlternativeNote ? 'Si abajo aparece una alternativa real con el procesador que pidió en otra marca, puedes mencionársela brevemente con su precio y enlace.' : 'Dile que **si gusta nos indique el modelo o las especificaciones exactas** que busca y pregúntale **si quiere que le contacte con un técnico para que verifique si se lo consigue** (o si prefiere ver otras alternativas que sí tenemos en stock).'}${partialAlternativeNote}`
       );
     }
   }
@@ -10110,8 +10629,10 @@ app.get('/api/evolution/qrcode', async (req, res) => {
     const stateData = stateRes && stateRes.ok ? await stateRes.json().catch(() => null) : null;
     let currentState: string = stateData?.instance?.state || stateData?.state || 'unknown';
 
-    // Always verify fetchInstances if socket is not explicitly 'open' or metadata needs refresh
-    const shouldFetchMeta = currentState !== 'open' || !evolutionQrCache.ownerJid || (Date.now() - evolutionQrCache.lastMetaFetchAt > 15000);
+    // Always verify fetchInstances if socket is not explicitly 'open', metadata needs refresh, or user clicked forceConnect
+    const forceConnect = req.query.forceConnect === 'true';
+    const shouldFetchMeta = forceConnect || currentState !== 'open' || !evolutionQrCache.ownerJid || (Date.now() - evolutionQrCache.lastMetaFetchAt > 15000);
+    let isDeviceRemoved = false;
     if (shouldFetchMeta) {
       evolutionQrCache.lastMetaFetchAt = Date.now();
       const instancesRes = await fetch(
@@ -10127,21 +10648,39 @@ app.get('/api/evolution/qrcode', async (req, res) => {
           ? instancesData.find((i: any) => i.name === instance || i.instanceName === instance) || instancesData[0]
           : null;
         if (instRecord) {
-          evolutionQrCache.ownerJid = instRecord.ownerJid || null;
-          evolutionQrCache.profileName = instRecord.profileName || evolutionQrCache.profileName;
-          evolutionQrCache.profilePicUrl = instRecord.profilePicUrl || evolutionQrCache.profilePicUrl;
+          isDeviceRemoved = isEvolutionInstanceLoggedOut(instRecord);
           if (instRecord.connectionStatus === 'open' || (currentState === 'unknown' && instRecord.connectionStatus)) {
             currentState = instRecord.connectionStatus;
+          }
+          if (isDeviceRemoved || currentState === 'close') {
+            // Evolution API often retains stale ownerJid after 401/device_removed; clear it so QR generation & chat isolation work properly!
+            evolutionQrCache.ownerJid = null;
+            evolutionQrCache.profileName = null;
+            evolutionQrCache.profilePicUrl = null;
+            if (isDeviceRemoved) {
+              currentState = 'logged_out';
+            }
+          } else if (instRecord.ownerJid) {
+            const persistedOwner = (appConfig.evolution as any).lastConnectedOwnerJid || '';
+            if (currentState === 'open' && (instRecord.ownerJid !== evolutionQrCache.ownerJid || (persistedOwner && persistedOwner !== instRecord.ownerJid))) {
+              resetChatsForNewWhatsAppOwner(instRecord.ownerJid, instRecord.profileName, instance);
+            } else {
+              evolutionQrCache.ownerJid = instRecord.ownerJid;
+            }
+            evolutionQrCache.profileName = instRecord.profileName || evolutionQrCache.profileName;
+            evolutionQrCache.profilePicUrl = instRecord.profilePicUrl || evolutionQrCache.profilePicUrl;
+          } else {
+            evolutionQrCache.ownerJid = null;
           }
         }
       }
     }
 
-    const forceConnect = req.query.forceConnect === 'true';
-    // Treat 'connecting' when an ownerJid is already linked as transiently connected so we never wipe chats or spawn a duplicate socket during Baileys 1s keepalive
+    // Treat 'connecting' when an ownerJid is already linked (and NOT logged out/401) as transiently connected so we never wipe chats during Baileys 1s keepalive
     const isConnected =
-      currentState === 'open' ||
-      (Boolean(evolutionQrCache.ownerJid) && (currentState === 'connecting' || currentState === 'unknown'));
+      !isDeviceRemoved &&
+      (currentState === 'open' ||
+        (Boolean(evolutionQrCache.ownerJid) && (currentState === 'connecting' || currentState === 'unknown')));
 
     if (isConnected) {
       consecutiveEvoDisconnects = 0;
@@ -10171,19 +10710,18 @@ app.get('/api/evolution/qrcode', async (req, res) => {
       });
     }
 
-    // 3. Not 'open': if closed/unlinked, wipe old chats so disconnected WhatsApp never shows stale conversations
-    clearAllChatsOnWhatsAppDisconnect(currentState, currentState === 'logged_out');
+    // 3. Not 'open': if closed/unlinked/device_removed (401), wipe old chats so disconnected WhatsApp never shows stale conversations from another number
+    clearAllChatsOnWhatsAppDisconnect(currentState, currentState === 'logged_out' || isDeviceRemoved);
 
     // CRITICAL: Background status checks (!forceConnect) from Navbar/SettingsView MUST NEVER call /instance/connect/:instance!
-    // And if an ownerJid is already linked, NEVER call /instance/connect/:instance!
-    // Only request a QR when forceConnect is true AND no ownerJid is linked (!evolutionQrCache.ownerJid).
+    // When the user explicitly clicks "Generar Código QR Ahora" (forceConnect=true) and state is NOT open, request a fresh QR code.
     const sinceLastConnectCallMs = Date.now() - lastEvolutionConnectCallAt;
     const qrExpiredOrMissing = !evolutionQrCache.qrBase64 || Date.now() - evolutionQrCache.generatedAt > 20000;
     const shouldRequestNewQr =
       forceConnect &&
-      !evolutionQrCache.ownerJid &&
+      currentState !== 'open' &&
       qrExpiredOrMissing &&
-      sinceLastConnectCallMs > 5000;
+      sinceLastConnectCallMs > 3000;
 
     if (shouldRequestNewQr) {
       lastEvolutionConnectCallAt = Date.now();
@@ -10441,6 +10979,13 @@ app.get('/api/conversations', async (req, res) => {
     // Never make the inbox wait on Evolution when there is something to show
     const pending = syncEvolutionChats(conversations.length === 0).catch(() => []);
     if (conversations.length === 0) await pending;
+  }
+  // If WhatsApp is disconnected/unlinked (logged_out or close with no linked ownerJid), never return stale conversations from a previous number
+  if (
+    evolutionLastKnownState === 'logged_out' ||
+    (evolutionLastKnownState === 'close' && !evolutionQrCache.ownerJid)
+  ) {
+    return res.json({ success: true, conversations: [] });
   }
   // Filter out the store's own WhatsApp number and resolve latest Odoo client status
   const ownPhone = (evolutionQrCache.ownerJid || '').replace(/@.*$/, '').replace(/\D/g, '');
@@ -11717,33 +12262,45 @@ function resolveCatalogItemAndModelReference(
     };
   };
 
-  // 1. Positional / Ordinal references ("la última", "la penúltima", "la primera", "la segunda", "la tercera", etc.)
-  if (/\b(la\s*penultima|el\s*penultimo|penultima\s*opcion|penultimo\s*modelo|penultima|penultimo)\b/i.test(accentFreeLower)) {
-    const res = pickCatalogIndex(totalItems - 2, `penúltima opción (#${totalItems - 1})`);
-    if (res) return res;
-  }
-  if (/\b(la\s*ultima|el\s*ultimo|ultima\s*opcion|ultimo\s*modelo|la\s*del\s*final|el\s*del\s*final|ultima|ultimo)\b/i.test(accentFreeLower)) {
-    const res = pickCatalogIndex(totalItems - 1, `última opción (#${totalItems})`);
-    if (res) return res;
-  }
+  // Guard: If the customer is asking to filter/search by CPU/specs/brand or rejecting previous options
+  // (e.g., "Entre las primera opciones que vi no veo ninguna i7 solo kiero ver los modelos que tienes en i7"),
+  // NEVER hijack the message with positional/ordinal catalog matching!
+  const isFilterOrNegationQuery =
+    /\b(no\s+veo\s+ningun[oa]|solo\s+(?:quiero|kiero)\s+ver|los\s+modelos\s+que\s+tienes|las\s+opciones\s+que\s+tienes|entre\s+las\s+primeras?|las\s+primeras?\s+opciones|primera\s+vez|primera\s+mano|segunda\s+mano|ultima\s+generacion|primero\s+dime|primero\s+quiero)\b/i.test(
+      accentFreeLower
+    ) ||
+    (!hasSpecificModelCodeInText(accentFreeLower) &&
+      (detectRequestedSpecs(accentFreeLower).length > 0 || Boolean(detectRequestedBrandOrLine(accentFreeLower))));
 
-  const ordinalPatterns: { regex: RegExp; index: number; label: string }[] = [
-    { regex: /\b(la\s*primera|el\s*primero|primera\s*opcion|primer\s*modelo|la\s*1ra|la\s*1era|el\s*1ro|la\s*uno|el\s*uno|primera|primero)\b/i, index: 0, label: 'primera opción (#1)' },
-    { regex: /\b(la\s*segunda|el\s*segundo|segunda\s*opcion|segundo\s*modelo|la\s*2da|el\s*2do|la\s*dos|el\s*dos|segunda|segundo)\b/i, index: 1, label: 'segunda opción (#2)' },
-    { regex: /\b(la\s*tercera|el\s*tercero|tercera\s*opcion|tercer\s*modelo|la\s*3ra|la\s*3era|el\s*3ro|la\s*tres|el\s*tres|tercera|tercero)\b/i, index: 2, label: 'tercera opción (#3)' },
-    { regex: /\b(la\s*cuarta|el\s*cuarto|cuarta\s*opcion|cuarto\s*modelo|la\s*4ta|el\s*4to|la\s*cuatro|el\s*cuatro|cuarta|cuarto)\b/i, index: 3, label: 'cuarta opción (#4)' },
-    { regex: /\b(la\s*quinta|el\s*quinto|quinta\s*opcion|quinto\s*modelo|la\s*5ta|el\s*5to|la\s*cinco|el\s*cinco|quinta|quinto)\b/i, index: 4, label: 'quinta opción (#5)' },
-    { regex: /\b(la\s*sexta|el\s*sexto|sexta\s*opcion|sexto\s*modelo|la\s*6ta|el\s*6to|la\s*seis|el\s*seis|sexta|sexto)\b/i, index: 5, label: 'sexta opción (#6)' },
-    { regex: /\b(la\s*septima|el\s*septimo|septima\s*opcion|la\s*7ma|el\s*7mo|la\s*siete|el\s*siete|septima|septimo)\b/i, index: 6, label: 'séptima opción (#7)' },
-    { regex: /\b(la\s*octava|el\s*octavo|octava\s*opcion|la\s*8va|el\s*8vo|la\s*ocho|el\s*ocho|octava|octavo)\b/i, index: 7, label: 'octava opción (#8)' },
-    { regex: /\b(la\s*novena|el\s*noveno|novena\s*opcion|la\s*9na|el\s*9no|la\s*nueve|el\s*nueve|novena|noveno)\b/i, index: 8, label: 'novena opción (#9)' },
-    { regex: /\b(la\s*decima|el\s*decimo|decima\s*opcion|la\s*10ma|el\s*10mo|la\s*diez|el\s*diez|decima|decimo)\b/i, index: 9, label: 'décima opción (#10)' },
-  ];
-
-  for (const ord of ordinalPatterns) {
-    if (ord.regex.test(accentFreeLower)) {
-      const res = pickCatalogIndex(ord.index, ord.label);
+  if (!isFilterOrNegationQuery) {
+    // 1. Positional / Ordinal references ("la última", "la penúltima", "la primera", "la segunda", "la tercera", etc.)
+    if (/\b(la\s*penultima|el\s*penultimo|penultima\s*opcion|penultimo\s*modelo)\b/i.test(accentFreeLower)) {
+      const res = pickCatalogIndex(totalItems - 2, `penúltima opción (#${totalItems - 1})`);
       if (res) return res;
+    }
+    if (/\b(la\s*ultima|el\s*ultimo|ultima\s*opcion|ultimo\s*modelo|la\s*del\s*final|el\s*del\s*final)\b/i.test(accentFreeLower)) {
+      const res = pickCatalogIndex(totalItems - 1, `última opción (#${totalItems})`);
+      if (res) return res;
+    }
+
+    const ordinalPatterns: { regex: RegExp; index: number; label: string }[] = [
+      { regex: /\b(la\s*primera|el\s*primero|primera\s*opcion|primer\s*modelo|la\s*1ra|la\s*1era|el\s*1ro|la\s*uno|el\s*uno)\b/i, index: 0, label: 'primera opción (#1)' },
+      { regex: /\b(la\s*segunda|el\s*segundo|segunda\s*opcion|segundo\s*modelo|la\s*2da|el\s*2do|la\s*dos|el\s*dos)\b/i, index: 1, label: 'segunda opción (#2)' },
+      { regex: /\b(la\s*tercera|el\s*tercero|tercera\s*opcion|tercer\s*modelo|la\s*3ra|la\s*3era|el\s*3ro|la\s*tres|el\s*tres)\b/i, index: 2, label: 'tercera opción (#3)' },
+      { regex: /\b(la\s*cuarta|el\s*cuarto|cuarta\s*opcion|cuarto\s*modelo|la\s*4ta|el\s*4to|la\s*cuatro|el\s*cuatro)\b/i, index: 3, label: 'cuarta opción (#4)' },
+      { regex: /\b(la\s*quinta|el\s*quinto|quinta\s*opcion|quinto\s*modelo|la\s*5ta|el\s*5to|la\s*cinco|el\s*cinco)\b/i, index: 4, label: 'quinta opción (#5)' },
+      { regex: /\b(la\s*sexta|el\s*sexto|sexta\s*opcion|sexto\s*modelo|la\s*6ta|el\s*6to|la\s*seis|el\s*seis)\b/i, index: 5, label: 'sexta opción (#6)' },
+      { regex: /\b(la\s*septima|el\s*septimo|septima\s*opcion|la\s*7ma|el\s*7mo|la\s*siete|el\s*siete)\b/i, index: 6, label: 'séptima opción (#7)' },
+      { regex: /\b(la\s*octava|el\s*octavo|octava\s*opcion|la\s*8va|el\s*8vo|la\s*ocho|el\s*ocho)\b/i, index: 7, label: 'octava opción (#8)' },
+      { regex: /\b(la\s*novena|el\s*noveno|novena\s*opcion|la\s*9na|el\s*9no|la\s*nueve|el\s*nueve)\b/i, index: 8, label: 'novena opción (#9)' },
+      { regex: /\b(la\s*decima|el\s*decimo|decima\s*opcion|la\s*10ma|el\s*10mo|la\s*diez|el\s*diez)\b/i, index: 9, label: 'décima opción (#10)' },
+    ];
+
+    for (const ord of ordinalPatterns) {
+      if (ord.regex.test(accentFreeLower)) {
+        const res = pickCatalogIndex(ord.index, ord.label);
+        if (res) return res;
+      }
     }
   }
 
@@ -12132,6 +12689,7 @@ function resolveDirectProductSelectionOrDiscountReply(
 ): {
   reply: string;
   advisorAlertText?: string;
+  selectedProduct?: ProductItem;
 } | null {
   const customerName = conv?.customerName && !isGenericContactName(conv.customerName) ? conv.customerName.trim() : '';
   const namePart = customerName ? `, ${customerName}` : '';
@@ -12208,7 +12766,9 @@ function resolveDirectProductSelectionOrDiscountReply(
         ? '✨ Nuevo de Caja (Garantía 1 año)'
         : '♻️ Reacondicionado Clase A (Garantía 6 meses)';
     const specsLine = p.specsSummary || p.description_sale ? `\n⚙️ *Especificaciones:* ${p.specsSummary || p.description_sale}` : '';
-    const useLine = p.useCases && p.useCases.length > 0 ? `\n🎯 *Ideal para:* ${p.useCases.join(' · ')}` : '';
+    const benefitPitch = buildHumanBenefitPitch(p);
+    const benefitLine = benefitPitch ? `\n💡 *Rendimiento:* ${benefitPitch}` : '';
+    const useLine = !benefitLine && p.useCases && p.useCases.length > 0 ? `\n🎯 *Ideal para:* ${p.useCases.join(' · ')}` : '';
     const urlLine = p.website_url ? `\n🔗 https://todolapto.com.do${p.website_url}` : '';
 
     const rdNow = getDominicanTimeContext(getEffectiveCurrentDate(), appConfig.holidayOverrides || []);
@@ -12245,8 +12805,8 @@ function resolveDirectProductSelectionOrDiscountReply(
         ? `¡Hola${namePart}! 😊 La *${p.name}* que tenemos disponible en stock viene con *${actualSpecsText || 'la configuración publicada'}* (no trae ${missingSpecs.join(' / ')} de fábrica), **pero sí se puede modificar y ampliar a ${missingSpecs.join(' / ')}** pagando la diferencia. Si te interesa ampliarla, dime y **te pongo en contacto con un técnico** para coordinarlo de una vez. 🔧\n\nAquí tienes sus detalles actuales:`
         : `¡Claro que sí${namePart}! 😊 Aquí tienes los detalles de la *${p.name}*:`;
 
-    const reply = `${introLine}\n\n💻 *${p.name}*\n💰 *Precio:* *RD$${p.list_price.toLocaleString()}* | 📦 *Stock:* ${p.virtual_available} unidad(es) disponible(s)\n🏷️ *Condición:* ${condBadge}${specsLine}${useLine}${urlLine}${upgradeNote}\n\n${storeLine}\n\n¿Deseas que te la apartemos así, prefieres ampliarla con un técnico o coordinamos el envío a tu dirección? 🛒`;
-    return { reply };
+    const reply = `${introLine}\n\n💻 *${p.name}*\n💰 *Precio:* *RD$${p.list_price.toLocaleString()}* | 📦 *Stock:* ${p.virtual_available} unidad(es) disponible(s)\n🏷️ *Condición:* ${condBadge}${specsLine}${benefitLine}${useLine}${urlLine}${upgradeNote}\n\n${storeLine}\n\n¿Te la dejamos apartada para pasar hoy por el local o prefieres que coordinemos el envío a tu dirección? 🛒`;
+    return { reply, selectedProduct: p };
   }
 
   return null;
@@ -14027,10 +14587,23 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       !humanOrTechEscalation && hasQuote ? resolveQuotedMessageDirectReply(conv, targetCustomerMsg) : null;
     const genericFamily = humanOrTechEscalation ? null : detectGenericProductFamily(baseCustomerText);
 
-    // Fast-path catalog extraction from systemInstruction or direct inventory highlight
+    const recentCustomerTextForFallback = (conv.messages || [])
+      .filter(m => m.sender === 'customer')
+      .slice(-6)
+      .reverse()
+      .map(m => [m.transcription || m.content || '', m.aiAnalysis || ''].filter(Boolean).join(' '))
+      .join('\n');
+
+    // Fast-path catalog extraction from systemInstruction or direct inventory highlight (with recent conversation context!)
     const catalogBlockMatch =
       systemInstruction.match(/<!-- \[CATALOG_BLOCK_START\] -->\s*([\s\S]*?)\s*<!-- \[CATALOG_BLOCK_END\] -->/) ||
-      (genericFamily ? getRelevantProductsHighlight(baseCustomerText, targetCustomerMsg.quotedMessage?.text || '', '').match(/<!-- \[CATALOG_BLOCK_START\] -->\s*([\s\S]*?)\s*<!-- \[CATALOG_BLOCK_END\] -->/) : null);
+      (genericFamily || detectRequestedSpecs(baseCustomerText).length > 0 || Boolean(detectRequestedBrandOrLine(baseCustomerText))
+        ? getRelevantProductsHighlight(
+            baseCustomerText,
+            targetCustomerMsg.quotedMessage?.text || '',
+            recentCustomerTextForFallback
+          ).match(/<!-- \[CATALOG_BLOCK_START\] -->\s*([\s\S]*?)\s*<!-- \[CATALOG_BLOCK_END\] -->/)
+        : null);
 
     const normalizedForIntent = (baseCustomerText || '')
       .toLowerCase()
@@ -14066,6 +14639,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       targetCustomerMsg.type !== 'video' &&
       (Boolean(genericFamily) ||
         detectRequestedSpecs(baseCustomerText).length > 0 ||
+        Boolean(detectRequestedBrandOrLine(baseCustomerText)) ||
         /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
           normalizedForIntent
         ));
@@ -14138,6 +14712,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
           isUseCaseRecommendationQuery ||
           isGeneralOfferQuery ||
           detectRequestedSpecs(baseCustomerText).length > 0 ||
+          Boolean(detectRequestedBrandOrLine(baseCustomerText)) ||
           /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
             normalizedForIntent
           ));
@@ -14171,7 +14746,17 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
                   : '♻️ Reacondicionado Clase A (Garantía 6 meses)';
               candidateReply = `¡Claro que sí${conv.customerName && !isGenericContactName(conv.customerName) ? `, ${conv.customerName}` : ''}! Te confirmo los detalles de la *${p.name}*${posBadge}:\n\n💻 *${p.name}*\n💰 *Precio:* RD$${p.list_price.toLocaleString()} _(Impuestos incluidos)_\n📦 *Disponibilidad:* ${p.virtual_available} unidad(es) en stock real\n🏷️ *Condición:* ${condBadge}\n⚙️ *Especificaciones:* ${p.specsSummary || p.description_sale || 'Excelente estado y rendimiento garantizado'}\n${p.website_url ? `🔗 https://todolapto.com.do${p.website_url}\n` : ''}\n¿Deseas pasar a verla a nuestra tienda en la *Av. Charles de Gaulle No. 133* o prefieres que te coordinemos el envío a domicilio? 🚚`;
             } else {
-              candidateReply = `¡Hola${conv.customerName && !isGenericContactName(conv.customerName) ? `, ${conv.customerName}` : ''}! 😊 Cuéntame qué equipo o servicio necesitas para ayudarte de inmediato.`;
+              const safeNamePart =
+                conv.customerName && !isGenericContactName(conv.customerName) ? `, ${conv.customerName}` : '';
+              if (hasPriorMessages) {
+                if (/\b(gracias|esta bien|si no tienes|no tienes|baja gama)\b/i.test(normalizedForIntent)) {
+                  candidateReply = `Entendido${safeNamePart}, disculpa si no te mostré de entrada el nivel de equipo que buscabas. 😊 Si me indicas el procesador, marca o gama exacta que prefieres (por ejemplo *Core i5*, *Core i7*, *Dell*, *HP* o *Lenovo*), te filtro al instante solo esos modelos o le consulto a nuestro técnico por ti. 💻`;
+                } else {
+                  candidateReply = `Con gusto te ayudo${safeNamePart}. 😊 Indícame el procesador, marca o especificaciones exactas que buscas para pasarte directamente los modelos que sí cumplen con lo que necesitas. 💻`;
+                }
+              } else {
+                candidateReply = `¡Hola${safeNamePart}! 😊 Cuéntame qué equipo o servicio necesitas para ayudarte de inmediato.`;
+              }
             }
           }
         }
@@ -14264,13 +14849,48 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       await sleepMs(remainingTypingMs);
     }
 
+    let singleProductForPhoto: ProductItem | undefined = directSelectionOrDiscount?.selectedProduct;
+    if (
+      !singleProductForPhoto &&
+      !humanOrTechEscalation &&
+      !storeAnswer &&
+      !isSimpleMsg &&
+      !/\*2\.\*\s*\*/.test(aiReply) &&
+      aiReply.length <= 1050
+    ) {
+      const shopUrlMatches = aiReply.match(/https?:\/\/(?:www\.)?todolapto\.com\.do(\/shop\/[^\s)\]*_"'<>]+)/gi) || [];
+      const uniquePaths = Array.from(
+        new Set(
+          shopUrlMatches
+            .map(u => (u.match(/(\/shop\/[^\s)\]*_"'<>]+)/i)?.[1] || '').replace(/[.,;!?*_"'<>`]+$/, '').toLowerCase())
+            .filter(Boolean)
+        )
+      );
+      if (uniquePaths.length === 1) {
+        singleProductForPhoto = products.find(
+          p => p.virtual_available > 0 && String(p.website_url || '').trim().toLowerCase() === uniquePaths[0]
+        );
+      }
+    }
+
     const targetDelayMs = triggerSource === 'manual_crm_trigger' ? 600 : 1200;
-    const sendRes = await sendEvolutionMessageToConversation(
-      conv,
-      aiReply,
-      targetDelayMs,
-      triggerSource === 'manual_crm_trigger'
-    );
+    let sentAsImage = false;
+    let sentImgDataUri: string | undefined;
+    let sendRes: { ok: boolean; messageId?: string };
+
+    if (singleProductForPhoto) {
+      const photoRes = await sendOdooProductPhotoWithCaptionToConversation(conv, singleProductForPhoto, aiReply);
+      sendRes = { ok: photoRes.ok, messageId: photoRes.messageId };
+      sentAsImage = photoRes.sentAsImage;
+      sentImgDataUri = photoRes.imgDataUri;
+    } else {
+      sendRes = await sendEvolutionMessageToConversation(
+        conv,
+        aiReply,
+        targetDelayMs,
+        triggerSource === 'manual_crm_trigger'
+      );
+    }
     const sentOk = sendRes.ok;
     const durationMs = Date.now() - startTime;
 
@@ -14321,15 +14941,16 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       customer: conv.customerName,
       conversationId: conv.sessionId,
       messageId: sendRes.messageId || initialMsgId,
-      details: `Entregado exitosamente a WhatsApp en ${durationMs}ms`,
+      details: `Entregado exitosamente a WhatsApp en ${durationMs}ms${sentAsImage ? ' (Foto Odoo + ficha)' : ''}`,
     });
 
     const assistantMessage: ChatMessage = {
       id: sendRes.messageId ? `evo-${sendRes.messageId}` : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       evolutionMessageId: sendRes.messageId,
       sender: 'assistant',
-      type: 'text',
+      type: sentAsImage ? 'image' : 'text',
       content: aiReply,
+      mediaUrl: sentImgDataUri || (sentAsImage ? singleProductForPhoto?.image_url : undefined),
       timestamp: new Date().toISOString(),
       status: 'sent',
     };

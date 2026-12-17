@@ -147,6 +147,19 @@ export interface ChatMessage {
   };
 }
 
+export interface ReceiptAuditSummary {
+  bank?: string;
+  amount?: number;
+  expectedAmount?: number;
+  dateStr?: string;
+  reference?: string;
+  destinationAccount?: string;
+  matchesExpected: boolean;
+  verdictLabel: string;
+  alerts: string[];
+  auditedAt: string;
+}
+
 export interface Conversation {
   sessionId: string;
   customerPhone: string;
@@ -165,6 +178,11 @@ export interface Conversation {
   odooPartnerId?: number;
   isOdooClient?: boolean;
   isLiveEvolution?: boolean;
+  hotLead?: boolean;
+  hotLeadReasons?: string[];
+  hotLeadUpdatedAt?: string;
+  receiptAudit?: ReceiptAuditSummary;
+  pendingOrderId?: string;
 }
 
 export type OrderPaymentMethod = 'contra_entrega' | 'transferencia';
@@ -175,6 +193,7 @@ export interface SalesOrder {
   odooOrderId?: number;
   clientName: string;
   clientPhone: string;
+  sessionId?: string;
   products: string;
   productId?: number;
   totalAmount: number;
@@ -185,6 +204,9 @@ export interface SalesOrder {
   receiptImage?: string;
   receiptBank?: string;
   receiptRef?: string;
+  receiptDate?: string;
+  receiptDestination?: string;
+  receiptAudit?: ReceiptAuditSummary;
   createdAt: string;
   updatedAt: string;
   adminNotes?: string;
