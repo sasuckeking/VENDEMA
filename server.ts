@@ -4337,11 +4337,21 @@ function clearAllChatsOnWhatsAppDisconnect(disconnectedState = 'close', forceWip
     return;
   }
   const wasConnected = evolutionLastKnownState === 'open' || appConfig.evolution.connected;
+  const prevState = evolutionLastKnownState;
 
   evolutionLastKnownState = disconnectedState;
   appConfig.evolution.connected = false;
 
   if (forceWipeChats) {
+    const alreadyClean =
+      !wasConnected &&
+      prevState === disconnectedState &&
+      !evolutionQrCache.ownerJid &&
+      conversations.length === 0 &&
+      relatedJidsBySession.size === 0;
+    if (alreadyClean) {
+      return;
+    }
     evolutionQrCache.ownerJid = null;
     evolutionQrCache.profileName = null;
     evolutionQrCache.profilePicUrl = null;
@@ -4370,6 +4380,9 @@ function clearAllChatsOnWhatsAppDisconnect(disconnectedState = 'close', forceWip
 
 function isEvolutionInstanceLoggedOut(instRecord: any): boolean {
   if (!instRecord) return false;
+  // Evolution API v2 may retain the last historical disconnectionReasonCode (e.g. 401) even after reconnecting;
+  // an instance whose live connectionStatus is 'open' is actively connected, NOT logged out.
+  if (instRecord.connectionStatus === 'open') return false;
   if (Number(instRecord.disconnectionReasonCode) === 401) return true;
   const discStr =
     typeof instRecord.disconnectionObject === 'string'
