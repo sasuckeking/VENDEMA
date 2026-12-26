@@ -8646,7 +8646,7 @@ function getRelevantProductsHighlight(
   // "muestrame las que tienes", "todas", "mandame el catalogo", or specifies a brand/budget/useCase/spec
   // after asking for a product category/spec in the recent conversation turns, inherit them from recentConversationText!
   const isCatalogFollowUpRequest =
-    /\b(cu[aá]les|cuales|qu[eé]\s+tienes|que\s+tienes|qu[eé]\s+tienen|que\s+tienen|tienes|tienen|hay|cu[aá]les\s+tienes|cu[aá]les\s+tienen|no\s+tengo\s+algo\s+en\s+mente|mu[eé]strame|mostrar|m[aá]ndame|env[ií]ame|cat[aá]logo|catalogo|lista|todas|todos|opciones|modelos|disponibles|verlas|verlos|dime\s+cu[aá]les|ense[ñn]ame)\b/i.test(
+    /\b(cu[aá]les|cuales|qu[eé]\s+tienes|que\s+tienes|qu[eé]\s+tienen|que\s+tienen|tienes|tienen|hay|cu[aá]les\s+tienes|cu[aá]les\s+tienen|no\s+tengo\s+algo\s+en\s+mente|mu[eé]strame|mu[eé]stramel[oa]s|muestras|no\s+me\s+l[oa]s\s+muestras|mostrar|m[aá]ndame|m[aá]ndamel[oa]s|env[ií]ame|env[ií]amel[oa]s|cat[aá]logo|catalogo|lista|todas|todos|opciones|modelos|disponibles|verlas|verlos|dime\s+cu[aá]les|ense[ñn]ame|ense[ñn]amel[oa]s)\b/i.test(
       cleanLatest
     );
 
@@ -8700,6 +8700,27 @@ function getRelevantProductsHighlight(
         if (matchedAnyInLine || genericFamily) break;
       }
     }
+  }
+
+  // If the customer explicitly asks to see the models/catalog (e.g., "Me dices que tienes 26 modelos y no me los muestras")
+  // and no other category was detected in recent customer messages, default to laptops so the full laptop catalog is returned!
+  if (
+    isBareFollowUp &&
+    !genericFamily &&
+    !brandFilter &&
+    !budgetFilter &&
+    !useCaseFilter &&
+    specFilters.length === 0 &&
+    /\b(modelos|muestras|no\s+me\s+l[oa]s\s+muestras|mu[eé]strame|mu[eé]stramel[oa]s|cat[aá]logo|catalogo|todas|todos|opciones)\b/i.test(
+      cleanLatest
+    ) &&
+    !/\b(gracias|est[aá]\s*bien|ok|okay|pens[eé]|pence|si\s+no\s+tienes)\b/i.test(cleanLatest)
+  ) {
+    genericFamily = {
+      id: 'laptop',
+      label: 'Laptops y Equipos Portátiles',
+      matcher: p => p.category === 'laptop',
+    };
   }
 
   const asksCondition =
@@ -8798,19 +8819,9 @@ ${altListFormatted}`
         );
       }
     } else if (familyProducts.length > 0) {
-      const wantsFullCatalog =
-        /\b(cat[aá]logo\s*completo|lista\s*completa|tod[oa]s\s*(?:las|los|el)|mu[eé]strame\s*tod[oa]s|m[aá]ndame\s*tod[oa]s|env[ií]ame\s*tod[oa]s|ver\s*tod[oa]s|qu[eé]\s*m[aá]s\s*tienen|qu[eé]\s*m[aá]s\s*tienes|cu[aá]les\s*m[aá]s|las\s*dem[aá]s|los\s*dem[aá]s|el\s*resto|completo|completa)\b/i.test(
-          cleanLatest
-        ) || /^(?:tod[oa]s|el\s*cat[aá]logo|cat[aá]logo)\??$/i.test(cleanLatest.trim());
-
-      const useConsultativeTop5 =
-        familyProducts.length > 6 &&
-        !wantsFullCatalog &&
-        !brandFilter &&
-        !budgetFilter &&
-        !useCaseFilter &&
-        !wantsOnlyNew &&
-        specFilters.length === 0;
+      // Business rule: When a customer asks for PC, laptop, impresora, or any product category WITHOUT specifying specs/brand/budget/use-case,
+      // ALWAYS send the COMPLETE catalog of all real in-stock models in that category (never truncate to Top 5).
+      const useConsultativeTop5 = false;
 
       let displayProducts = familyProducts;
       if (useConsultativeTop5) {
@@ -9013,7 +9024,9 @@ ${readyFilteredList}
       'esta', 'este', 'esto', 'bien', 'listo', 'dale', 'claro', 'bueno', 'saber', 'hacer', 'donde', 'cuando',
       'quien', 'porque', 'pero', 'solo', 'aqui', 'alla', 'algo', 'alguna', 'alguno', 'algunos', 'algunas',
       'nada', 'mucho', 'poco', 'otro', 'otra', 'esos', 'esas', 'mente', 'opciones', 'opcion', 'modelo', 'modelos',
-      'especifico', 'especifica', 'catalogo', 'lista', 'mostrar', 'muestrame', 'mandame', 'enviame', 'dime', 'enseñame',
+      'especifico', 'especifica', 'catalogo', 'lista', 'mostrar', 'muestrame', 'muestras', 'muestramelos', 'muestramelas',
+      'mandame', 'enviame', 'dime', 'dices', 'enseñame', 'pence', 'pense', 'pensé', 'tenian', 'tenían', 'crei', 'creí',
+      'entiendo', 'entendido', 'disculpa', 'disculpe', 'tarde', 'noche',
       'complemento', 'general', 'unidad', 'unidades', 'condicion', 'nuevo', 'usado',
       // Media, audio and voice terms (never match sound products like S8 Stereo on voice notes)
       'audio', 'audios', 'nota', 'notas', 'voz', 'voces', 'microfono', 'micrófono', 'grabacion', 'grabación',
@@ -9048,9 +9061,16 @@ ${readyFilteredList}
       .filter(w => (w.length >= 4 || validShortTechTokens.has(w)) && !stopWords.has(w));
 
     if (tokens.length > 0) {
+      const asksForCableOrAdapter = /\b(cable|cables|cordon|cord[oó]n|hdmi|vga|usb|lightning|adaptador|adaptadores|tipo\s*c|type\s*c|patch|hub|conector)\b/i.test(
+        searchSource
+      );
       const scored: { product: ProductItem; score: number }[] = [];
 
       for (const p of inStock) {
+        // Never return cables/adapters on generic conversational words unless the customer actually asked for a cable/adapter!
+        if (!asksForCableOrAdapter && isCableOrWiringItem(p.name, p.odooCategory)) {
+          continue;
+        }
         // Match strictly against product name, brand, specsSummary, and odooCategory (NEVER against generic useCases like "Complemento")
         const hay = `${p.name} ${p.brand || ''} ${p.specsSummary || ''} ${p.description_sale || ''} ${p.category} ${p.odooCategory || ''}`.toLowerCase();
         let score = 0;
@@ -11956,11 +11976,23 @@ function isSimpleConversationalMessage(rawText: string, hasQuote = false): boole
     return false;
   }
 
-  // Match common greetings, courtesies, and short acknowledgments
+  // Match common greetings, courtesies, and short acknowledgments / polite closings
   const simplePatterns =
     /^(hola|saludos|saludo|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como estan|como estas|todo bien|klk|que lo que|hey|alo|dime|dimelo|dime a ver|dimelo a ver|cuentame|que paso|que hay|que hubo|buenas todo lapto|hola todo lapto|saludos todo lapto|hola buenas|hola buenos dias|hola buenas tardes|hola buenas noches|saludos buenas|saludos buenos dias|saludos buenas tardes|disculpa|disculpe|una pregunta|tengo una pregunta|una consulta|gracias|muchas gracias|mil gracias|ok|okay|esta bien|ta bien|perfecto|excelente|entendido|listo|dale|de acuerdo|vale|amen|bendiciones|un placer|igualmente|igual)(\s+(amigo|amiga|hermano|lider|bro|senor|sr|sra|jefe|equipo|todo lapto|por favor|gracias))?$/i;
 
-  return simplePatterns.test(cleaned);
+  if (simplePatterns.test(cleaned)) {
+    return true;
+  }
+
+  // Polite closing phrases with no product keywords (e.g. "Ok. Pence que si tenian, esta bien gracias", "Esta bien gracias si no tienes")
+  if (
+    /\b(gracias|muchas gracias|mil gracias)\b/i.test(cleaned) &&
+    /\b(ok|okay|esta bien|ta bien|bueno|entendido|pense|pence|crei|si no tienes|si no tienen|no importa)\b/i.test(cleaned)
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 // Helper: Instant sub-10ms personalized reply for simple greetings & courtesies (Zero inventory search, zero LLM wait)
@@ -14705,9 +14737,22 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
       const processed = await processAndExecuteCrmTools(aiResult.text || '', conv);
       let candidateReply = processed.cleanText.trim();
 
-      // Safety Guard 1: Only if OpenAI truncated a catalog/spec list mid-intro (e.g., stopped right after a colon ":"), complete with the verified real-stock catalog block
-      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && isTruncatedCatalogIntro(candidateReply) && catalogBlockMatch[1].length > 350) {
-        candidateReply = catalogBlockMatch[1].trim();
+      // Safety Guard 1: If a verified real-stock catalog block was prepared for this inquiry, ensure OpenAI didn't truncate it,
+      // omit most items, or falsely claim we have no laptops/products in stock!
+      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && catalogBlockMatch[1].length > 250) {
+        const expectedCount = (catalogBlockMatch[1].match(/\*\d{1,2}\.\*\s*\*/g) || []).length;
+        const actualCount = (candidateReply.match(/(?:\*\d{1,2}\.\*|\b\d{1,2}\.)\s*\*/g) || []).length;
+        const falselyClaimsOutOfStock =
+          /\b(no\s+tenemos\s+(?:laptops?|equipos?|impresoras?|modelos?)\s+disponibles|no\s+contamos\s+con\s+(?:laptops?|equipos?))\b/i.test(
+            candidateReply
+          );
+        if (
+          isTruncatedCatalogIntro(candidateReply) ||
+          falselyClaimsOutOfStock ||
+          (expectedCount >= 4 && actualCount < Math.ceil(expectedCount * 0.6))
+        ) {
+          candidateReply = catalogBlockMatch[1].trim();
+        }
       }
 
       // Safety Guard 1b: Strictly verify every todolapto.com.do URL and product in candidateReply exists in real Odoo stock

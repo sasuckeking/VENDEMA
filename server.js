@@ -265,16 +265,15 @@ El encabezado del inventario indica la cantidad de productos por categor\xEDa. C
 
 ---
 
-# 5. REGLA DE SELECCI\xD3N CONSULTIVA TOP 5 vs. CAT\xC1LOGO COMPLETO BAJO PEDIDO \u2014 MODO VENDEDOR V7
+# 5. REGLA DE CAT\xC1LOGO COMPLETO vs. FILTRO ESPEC\xCDFICO
 
-Cuando el cliente pregunte si tenemos disponibilidad o cu\xE1les tenemos de **cualquier categor\xEDa de productos** (laptops, monitores, impresoras, mouse, teclados, bocinas, tablets, cargadores, memorias RAM, discos SSD, mochilas, routers/redes, etc.):
+Cuando el cliente pregunte si tenemos disponibilidad o cu\xE1les tenemos de **cualquier categor\xEDa de productos** (PC, laptops, impresoras, monitores, mouse, teclados, bocinas, tablets, cargadores, memorias RAM, discos SSD, mochilas, routers/redes, etc.):
 
 DEBES:
-* **SI NO ESPECIFICA MARCA, PRECIO NI USO (PREGUNTA ABIERTA):**
-  - Act\xFAa como un **vendedor estrella**, sin saturar al cliente con 30 o 50 art\xEDculos de golpe:
-    - Presenta la **Selecci\xF3n Recomendada Top 5** preparada en el bloque de inventario (cubriendo desde la opci\xF3n m\xE1s econ\xF3mica hasta la m\xE1s potente, e indicando cu\xE1ntos modelos totales tenemos en stock real y su rango de precios).
-    - Cierra diagnosticando su necesidad: preg\xFAntale **para qu\xE9 uso la necesita y qu\xE9 presupuesto aproximado tiene**, o inv\xEDtalo a escribir *\xABmu\xE9strame todas\xBB* si desea recibir el cat\xE1logo completo sin resumir.
-* **SI PIDE EXPL\xCDCITAMENTE EL CAT\xC1LOGO COMPLETO ("mu\xE9strame todas", "lista completa", "cat\xE1logo completo", "qu\xE9 m\xE1s tienen"):**
+* **SI NO ESPECIFICA ESPECIFICACIONES, PROCESADOR, MARCA, PRECIO NI USO (PREGUNTA GENERAL POR PC, LAPTOP, IMPRESORA, ETC.):**
+  - Env\xEDa de inmediato en ese mismo mensaje el **CAT\xC1LOGO COMPLETO** de **TODOS los modelos disponibles en stock real** de esa categor\xEDa (desde el \`*1.*\` hasta el \xFAltimo modelo en stock, sin recortar ni limitar a 5 opciones).
+  - Cierra preguntando cu\xE1l opci\xF3n le interesa o si busca alg\xFAn uso/presupuesto espec\xEDfico para asesorarlo mejor.
+* **SI PIDE EXPL\xCDCITAMENTE EL CAT\xC1LOGO COMPLETO ("mu\xE9strame todas", "lista completa", "cat\xE1logo completo", "qu\xE9 m\xE1s tienen", "no me los muestras"):**
   - Env\xEDa en ese mismo mensaje **TODOS los productos disponibles en stock real de esa categor\xEDa completa** ordenados de menor a mayor precio (desde el \`*1.*\` hasta el \xFAltimo modelo en stock).
 * **SI PIDE PROCESADOR, MARCA(S), GAMA, PRECIO O USO ESPEC\xCDFICO (AN\xC1LISIS PRECISO DE LO QUE BUSCA EL CLIENTE):**
   - **Procesador espec\xEDfico o combinado** (*"i7"*, *"Core i5"*, *"i5 o i7"*, *"i3"*, *"Ryzen 5"*, *"10ma generaci\xF3n"*): analiza exactamente el procesador solicitado y muestra **\xDANICAMENTE** los modelos en stock que cumplan con ese procesador (si pide *"i5 o i7"*, muestra todos los i7 e i5 en stock ordenados por rendimiento). **ESTRICTAMENTE PROHIBIDO** enviar Chromebooks, Celeron o el cat\xE1logo completo de 30 laptops cuando pidi\xF3 un procesador espec\xEDfico.
@@ -315,25 +314,25 @@ Despu\xE9s aplica las reglas espec\xEDficas de esa intenci\xF3n.
 
 \u26A0\uFE0F **EXCEPCI\xD3N CR\xCDTICA DE CITAS:** Si el cliente est\xE1 citando un mensaje anterior, o preguntando *"\xBFTe acuerdas de esto?"*, *"\xBFTe acuerda de esto?"*, *"\xBFSobre esto te acuerdas?"*, *"\xBFRecuerdas lo que hablamos?"*, o refiri\xE9ndose a laptops ya mostradas anteriormente: **ESTA REGLA 7 NO APLICA**. Est\xE1 **ESTRICTAMENTE PROHIBIDO** reenviar la lista completa de laptops si ya se la enviaste y solo est\xE1 citando. Aplica la regla 2.2 respondiendo de forma breve (2 a 4 l\xEDneas) confirmando cordialmente lo conversado y preguntando por el siguiente paso.
 
-### 7.1 CUANDO PREGUNTA SI HAY O SOLICITA UNA CATEGOR\xCDA EN GENERAL (SIN MARCA NI PRECIO ESPEC\xCDFICO)
+### 7.1 CUANDO PREGUNTA SI HAY O SOLICITA UNA CATEGOR\xCDA EN GENERAL (SIN ESPECIFICACIONES, MARCA NI PRECIO)
 Si el cliente pregunta por disponibilidad o pide una categor\xEDa general diciendo:
-* *"\xBFtienes lapto?"* / *"\xBFqu\xE9 laptops tienen?"* / *"\xBFcu\xE1les laptops tienen disponible?"* / *"no tengo algo en mente, \xBFcu\xE1les tienes?"*
-* *"\xBFqu\xE9 monitores tienen?"* / *"\xBFtienen impresoras?"* / *"\xBFtienen tablets?"* / *"\xBFtienen cargadores?"*
+* *"\xBFtienes lapto?"* / *"\xBFqu\xE9 laptops tienen?"* / *"\xBFtienes pc?"* / *"\xBFcu\xE1les laptops tienen disponible?"* / *"no tengo algo en mente, \xBFcu\xE1les tienes?"*
+* *"\xBFtienen impresoras?"* / *"\xBFqu\xE9 monitores tienen?"* / *"\xBFtienen tablets?"* / *"\xBFtienen cargadores?"*
 
-1. Revisa el bloque preparado al inicio del inventario (\`SELECCI\xD3N CONSULTIVA TOP 5\` o \`CAT\xC1LOGO COMPLETO OBLIGATORIO\` si el cliente pidi\xF3 ver todas) y muestra **exactamente** las opciones reales incluidas en ese bloque sin omitir ni inventar ninguna:
+1. Revisa el bloque \`CAT\xC1LOGO COMPLETO OBLIGATORIO\` preparado al inicio del inventario y env\xEDa **TODOS** los modelos reales disponibles en stock incluidos en ese bloque (del \`*1.*\` hasta el \xFAltimo, sin recortar ni omitir ninguno):
 
-\u{1F5A5}\uFE0F *Selecci\xF3n recomendada de laptops \u2014 Todo Lapto*
+\u{1F5A5}\uFE0F *Cat\xE1logo completo de laptops \u2014 Todo Lapto*
 
-*(Tenemos X modelos disponibles en stock real; aqu\xED tienes 5 opciones destacadas por rango)*
+*(X modelos disponibles en stock real)*
 
 *1.* *NOMBRE REAL DEL PRODUCTO EN ODOO*
-\u{1F4B0} RD$PRECIO | \u{1F4E6} STOCK unidad(es)
-\u{1F3F7}\uFE0F Condici\xF3n: [Usado / Reacondicionado Clase A o Nuevo] | \u{1F3AF} Uso: [Usos]
-\u2728 [Beneficio pr\xE1ctico en lenguaje sencillo]
+\u{1F4B0} RD$PRECIO | \u{1F4E6} STOCK unidad(es) | \u{1F3F7}\uFE0F Condici\xF3n: [Usado / Reacondicionado Clase A o Nuevo]
+\u2699\uFE0F [Especificaciones]
+\u{1F4A1} *Rendimiento:* [Beneficio pr\xE1ctico en lenguaje sencillo]
 \u{1F517} [URL real exacta del producto en Odoo \u2014 NUNCA inventes URLs ni escribas "..."]
 
-Finaliza con un cierre consultivo:
-*\xBFCu\xE1l de estas opciones va m\xE1s con lo que buscas, o me dices para qu\xE9 uso y presupuesto la necesitas para filtrarte la exacta? (Tambi\xE9n escribe \xABmu\xE9strame todas\xBB si deseas ver el cat\xE1logo completo).* \u{1F6D2}
+Finaliza preguntando:
+*\xBFCu\xE1l de estas opciones va m\xE1s con tu presupuesto o uso, o prefieres pasar por nuestra tienda en la Av. Charles de Gaulle #133 para probarlas en persona?* \u{1F6D2}
 
 ### 7.2 CUANDO SOLICITA UNA MARCA O L\xCDNEA ESPEC\xCDFICA (DELL, LENOVO, HP, ASUS, ACER, THINKPAD, LATITUDE, CHROMEBOOK)
 Si el cliente pregunta por una marca o l\xEDnea espec\xEDfica (ej. *"\xBFQu\xE9 laptops Dell tienen?"*, *"\xBFTienes Lenovo ThinkPad?"*, *"Mu\xE9strame las HP"*, *"\xBFCu\xE1les Chromebooks tienen?"*):
@@ -9045,7 +9044,7 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
   let useCaseFilter = detectRequestedUseCase(userOnlyLatest);
   let specFilters = detectRequestedSpecs(userOnlyLatest);
   let genericFamily = detectGenericProductFamily(cleanLatest);
-  const isCatalogFollowUpRequest = /\b(cu[aá]les|cuales|qu[eé]\s+tienes|que\s+tienes|qu[eé]\s+tienen|que\s+tienen|tienes|tienen|hay|cu[aá]les\s+tienes|cu[aá]les\s+tienen|no\s+tengo\s+algo\s+en\s+mente|mu[eé]strame|mostrar|m[aá]ndame|env[ií]ame|cat[aá]logo|catalogo|lista|todas|todos|opciones|modelos|disponibles|verlas|verlos|dime\s+cu[aá]les|ense[ñn]ame)\b/i.test(
+  const isCatalogFollowUpRequest = /\b(cu[aá]les|cuales|qu[eé]\s+tienes|que\s+tienes|qu[eé]\s+tienen|que\s+tienen|tienes|tienen|hay|cu[aá]les\s+tienes|cu[aá]les\s+tienen|no\s+tengo\s+algo\s+en\s+mente|mu[eé]strame|mu[eé]stramel[oa]s|muestras|no\s+me\s+l[oa]s\s+muestras|mostrar|m[aá]ndame|m[aá]ndamel[oa]s|env[ií]ame|env[ií]amel[oa]s|cat[aá]logo|catalogo|lista|todas|todos|opciones|modelos|disponibles|verlas|verlos|dime\s+cu[aá]les|ense[ñn]ame|ense[ñn]amel[oa]s)\b/i.test(
     cleanLatest
   );
   const isBareFollowUp = isCatalogFollowUpRequest && !genericFamily && !brandFilter && !budgetFilter && !useCaseFilter && specFilters.length === 0;
@@ -9091,6 +9090,15 @@ function getRelevantProductsHighlight(latestQueryText, fullContextText = "", rec
         if (matchedAnyInLine || genericFamily) break;
       }
     }
+  }
+  if (isBareFollowUp && !genericFamily && !brandFilter && !budgetFilter && !useCaseFilter && specFilters.length === 0 && /\b(modelos|muestras|no\s+me\s+l[oa]s\s+muestras|mu[eé]strame|mu[eé]stramel[oa]s|cat[aá]logo|catalogo|todas|todos|opciones)\b/i.test(
+    cleanLatest
+  ) && !/\b(gracias|est[aá]\s*bien|ok|okay|pens[eé]|pence|si\s+no\s+tienes)\b/i.test(cleanLatest)) {
+    genericFamily = {
+      id: "laptop",
+      label: "Laptops y Equipos Port\xE1tiles",
+      matcher: (p) => p.category === "laptop"
+    };
   }
   const asksCondition = /\b(nuevo|nueva|nuevos|nuevas|usado|usada|usados|usadas|reacondicionado|reacondicionada|refurbished|de\s*caja|segunda\s*mano|condici[oó]n|estado\s*del\s*equipo)\b/i.test(
     cleanLatest
@@ -9163,10 +9171,7 @@ ${altListFormatted}`
         );
       }
     } else if (familyProducts.length > 0) {
-      const wantsFullCatalog = /\b(cat[aá]logo\s*completo|lista\s*completa|tod[oa]s\s*(?:las|los|el)|mu[eé]strame\s*tod[oa]s|m[aá]ndame\s*tod[oa]s|env[ií]ame\s*tod[oa]s|ver\s*tod[oa]s|qu[eé]\s*m[aá]s\s*tienen|qu[eé]\s*m[aá]s\s*tienes|cu[aá]les\s*m[aá]s|las\s*dem[aá]s|los\s*dem[aá]s|el\s*resto|completo|completa)\b/i.test(
-        cleanLatest
-      ) || /^(?:tod[oa]s|el\s*cat[aá]logo|cat[aá]logo)\??$/i.test(cleanLatest.trim());
-      const useConsultativeTop5 = familyProducts.length > 6 && !wantsFullCatalog && !brandFilter && !budgetFilter && !useCaseFilter && !wantsOnlyNew && specFilters.length === 0;
+      const useConsultativeTop5 = false;
       let displayProducts = familyProducts;
       if (useConsultativeTop5) {
         const n = familyProducts.length;
@@ -9425,10 +9430,27 @@ ${readyFilteredList}
       "lista",
       "mostrar",
       "muestrame",
+      "muestras",
+      "muestramelos",
+      "muestramelas",
       "mandame",
       "enviame",
       "dime",
+      "dices",
       "ense\xF1ame",
+      "pence",
+      "pense",
+      "pens\xE9",
+      "tenian",
+      "ten\xEDan",
+      "crei",
+      "cre\xED",
+      "entiendo",
+      "entendido",
+      "disculpa",
+      "disculpe",
+      "tarde",
+      "noche",
       "complemento",
       "general",
       "unidad",
@@ -9589,8 +9611,14 @@ ${readyFilteredList}
     const searchSource = `${userOnlyLatest} ${fullContextText}`.toLowerCase().replace(/https?:\/\/\S+/gi, " ");
     const tokens = searchSource.replace(/[^\wáéíóúñ0-9\s]/g, " ").split(/\s+/).filter((w) => (w.length >= 4 || validShortTechTokens.has(w)) && !stopWords.has(w));
     if (tokens.length > 0) {
+      const asksForCableOrAdapter = /\b(cable|cables|cordon|cord[oó]n|hdmi|vga|usb|lightning|adaptador|adaptadores|tipo\s*c|type\s*c|patch|hub|conector)\b/i.test(
+        searchSource
+      );
       const scored = [];
       for (const p of inStock) {
+        if (!asksForCableOrAdapter && isCableOrWiringItem(p.name, p.odooCategory)) {
+          continue;
+        }
         const hay = `${p.name} ${p.brand || ""} ${p.specsSummary || ""} ${p.description_sale || ""} ${p.category} ${p.odooCategory || ""}`.toLowerCase();
         let score = 0;
         for (const tk of tokens) {
@@ -12038,7 +12066,13 @@ function isSimpleConversationalMessage(rawText, hasQuote = false) {
     return false;
   }
   const simplePatterns = /^(hola|saludos|saludo|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como estan|como estas|todo bien|klk|que lo que|hey|alo|dime|dimelo|dime a ver|dimelo a ver|cuentame|que paso|que hay|que hubo|buenas todo lapto|hola todo lapto|saludos todo lapto|hola buenas|hola buenos dias|hola buenas tardes|hola buenas noches|saludos buenas|saludos buenos dias|saludos buenas tardes|disculpa|disculpe|una pregunta|tengo una pregunta|una consulta|gracias|muchas gracias|mil gracias|ok|okay|esta bien|ta bien|perfecto|excelente|entendido|listo|dale|de acuerdo|vale|amen|bendiciones|un placer|igualmente|igual)(\s+(amigo|amiga|hermano|lider|bro|senor|sr|sra|jefe|equipo|todo lapto|por favor|gracias))?$/i;
-  return simplePatterns.test(cleaned);
+  if (simplePatterns.test(cleaned)) {
+    return true;
+  }
+  if (/\b(gracias|muchas gracias|mil gracias)\b/i.test(cleaned) && /\b(ok|okay|esta bien|ta bien|bueno|entendido|pense|pence|crei|si no tienes|si no tienen|no importa)\b/i.test(cleaned)) {
+    return true;
+  }
+  return false;
 }
 function buildInstantConversationalReply(conv, rawText = "") {
   const customerName = conv?.customerName && !isGenericContactName(conv.customerName) ? conv.customerName.trim() : "";
@@ -14093,8 +14127,15 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
       });
       const processed = await processAndExecuteCrmTools(aiResult.text || "", conv);
       let candidateReply = processed.cleanText.trim();
-      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && isTruncatedCatalogIntro(candidateReply) && catalogBlockMatch[1].length > 350) {
-        candidateReply = catalogBlockMatch[1].trim();
+      if (isGenericCategoryInquiry && catalogBlockMatch && isCatalogSectionPresent && catalogBlockMatch[1].length > 250) {
+        const expectedCount = (catalogBlockMatch[1].match(/\*\d{1,2}\.\*\s*\*/g) || []).length;
+        const actualCount = (candidateReply.match(/(?:\*\d{1,2}\.\*|\b\d{1,2}\.)\s*\*/g) || []).length;
+        const falselyClaimsOutOfStock = /\b(no\s+tenemos\s+(?:laptops?|equipos?|impresoras?|modelos?)\s+disponibles|no\s+contamos\s+con\s+(?:laptops?|equipos?))\b/i.test(
+          candidateReply
+        );
+        if (isTruncatedCatalogIntro(candidateReply) || falselyClaimsOutOfStock || expectedCount >= 4 && actualCount < Math.ceil(expectedCount * 0.6)) {
+          candidateReply = catalogBlockMatch[1].trim();
+        }
       }
       candidateReply = enforceRealInventoryOnAiReply(candidateReply, baseCustomerText, catalogBlockMatch?.[1]);
       const hasHallucinatedTemplateCatalog = /\*\(\.\.\.contin[uú]a enumerando/i.test(candidateReply) || /https:\/\/todolapto\.com\.do\/shop\/\.\.\./i.test(candidateReply) || /hp-15-dw1085nr/i.test(candidateReply);
