@@ -9189,29 +9189,76 @@ ${altListFormatted}`
       const minPrice = familyProducts[0].list_price.toLocaleString();
       const maxPrice = familyProducts[familyProducts.length - 1].list_price.toLocaleString();
       const brandNote = brandFilter ? ` DE MARCA ${brandFilter.label.toUpperCase()}` : "";
-      const itemsListFormatted = displayProducts.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
-      const catalogHeader = useConsultativeTop5 ? genericFamily.id === "laptop" ? `\u{1F5A5}\uFE0F *Selecci\xF3n recomendada de laptops \u2014 Todo Lapto*
+      let itemsListFormatted = "";
+      let laptopTierSummary = "";
+      if (genericFamily.id === "laptop" && displayProducts.length >= 6) {
+        const basicTier = [];
+        const midTier = [];
+        const highTier = [];
+        for (const p of displayProducts) {
+          const hay = `${p.name} ${p.specsSummary || ""} ${p.description_sale || ""}`.toLowerCase();
+          const isHigh = !isBasicOrLowEndLaptop(p) && (/\b(?:core\s*|c)?i[79]\b|\bi[79][-\s]?\d|\bryzen\s*[79]\b|\bi5[-\s]?(?:8|9|10|11|12|13)\d{2}/i.test(hay) || p.list_price >= 17e3);
+          if (isBasicOrLowEndLaptop(p)) {
+            basicTier.push(p);
+          } else if (isHigh) {
+            highTier.push(p);
+          } else {
+            midTier.push(p);
+          }
+        }
+        const ordered = [...basicTier, ...midTier, ...highTier];
+        let runningIdx = 0;
+        const formattedGroups = [];
+        if (basicTier.length > 0) {
+          formattedGroups.push(
+            `\u{1F4DA} *GAMA ESTUDIOS / USO B\xC1SICO (${basicTier.length} modelos desde RD$${basicTier[0].list_price.toLocaleString()})*
 
-*(Tenemos ${familyProducts.length} modelos disponibles en stock real desde RD$${minPrice} hasta RD$${maxPrice}; aqu\xED tienes ${displayProducts.length} opciones destacadas por rango)*` : `\u{1F4E6} *Opciones destacadas de ${genericFamily.label} \u2014 Todo Lapto*
+` + basicTier.map((p) => formatWhatsAppProductBlock(p, runningIdx++)).join("\n\n")
+          );
+        }
+        if (midTier.length > 0) {
+          formattedGroups.push(
+            `\u{1F4BC} *GAMA OFICINA / UNIVERSIDAD \u2014 Core i3 / i5 (${midTier.length} modelos desde RD$${midTier[0].list_price.toLocaleString()})*
 
-*(Tenemos ${familyProducts.length} opciones en stock real desde RD$${minPrice} hasta RD$${maxPrice}; aqu\xED tienes ${displayProducts.length} recomendadas)*` : genericFamily.id === "laptop" ? `\u{1F5A5}\uFE0F *Cat\xE1logo completo de laptops \u2014 Todo Lapto*
+` + midTier.map((p) => formatWhatsAppProductBlock(p, runningIdx++)).join("\n\n")
+          );
+        }
+        if (highTier.length > 0) {
+          formattedGroups.push(
+            `\u{1F680} *GAMA ALTA / ALTO RENDIMIENTO \u2014 Core i5 8va\u201311va / Core i7 (${highTier.length} modelos hasta RD$${highTier[highTier.length - 1].list_price.toLocaleString()})*
 
-*(${familyProducts.length} modelos disponibles en stock real)*` : `\u{1F4E6} *Cat\xE1logo completo de ${genericFamily.label} \u2014 Todo Lapto*
+` + highTier.map((p) => formatWhatsAppProductBlock(p, runningIdx++)).join("\n\n")
+          );
+        }
+        itemsListFormatted = formattedGroups.join("\n\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n\n");
+        const summaryParts = [];
+        if (basicTier.length > 0) summaryParts.push(`\u{1F4DA} ${basicTier.length} Estudios (desde RD$${basicTier[0].list_price.toLocaleString()})`);
+        if (midTier.length > 0) summaryParts.push(`\u{1F4BC} ${midTier.length} Oficina/i3-i5 (desde RD$${midTier[0].list_price.toLocaleString()})`);
+        if (highTier.length > 0) summaryParts.push(`\u{1F680} ${highTier.length} Alto Rendimiento i5/i7 (hasta RD$${highTier[highTier.length - 1].list_price.toLocaleString()})`);
+        laptopTierSummary = `
+\u{1F4CC} *Resumen r\xE1pido:* ${summaryParts.join(" \xB7 ")}
+\u{1F4A1} _Tip: si buscas algo puntual (ej. \xABsolo i5 o i7\xBB, \xABDell o HP\xBB o \xABmenos de 15 mil\xBB), d\xEDmelo y te lo filtro al instante._`;
+        displayProducts = ordered;
+      } else {
+        itemsListFormatted = displayProducts.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
+      }
+      const catalogHeader = genericFamily.id === "laptop" ? `\u{1F5A5}\uFE0F *Cat\xE1logo completo de laptops \u2014 Todo Lapto*
 
-*(${familyProducts.length} opciones disponibles en stock real)*`;
+*(${familyProducts.length} modelos disponibles en stock real desde RD$${minPrice} hasta RD$${maxPrice})*${laptopTierSummary}` : `\u{1F4E6} *Cat\xE1logo completo de ${genericFamily.label} \u2014 Todo Lapto*
+
+*(${familyProducts.length} opciones disponibles en stock real desde RD$${minPrice} hasta RD$${maxPrice})*`;
       const rdNowForFooter = getDominicanTimeContext(getEffectiveCurrentDate(), appConfig.holidayOverrides || []);
+      const valuePropsLine = genericFamily.id === "laptop" ? `
+
+\u2705 *Incluye:* 6 meses de garant\xEDa por escrito (1 a\xF1o en equipos nuevos) \xB7 \u{1F527} RAM y SSD ampliables en tienda (16GB/32GB/512GB) \xB7 \u{1F4B3} Efectivo, transferencia o tarjeta.` : `
+
+\u2705 *Respaldo Todo Lapto:* Garant\xEDa por escrito \xB7 \u{1F4B3} Efectivo, transferencia o tarjeta.`;
       const scheduleNoticeInFooter = rdNowForFooter.isOpen ? `
+\u{1F3EA} *Abiertos ahora mismo en la Av. Charles de Gaulle No. 133 hasta las 6:00 PM* \u2014 retiro en tienda o *env\xEDo el mismo d\xEDa con pago contra entrega en Santo Domingo* \u{1F69A}.` : `
+\u{1F552} *Horario Todo Lapto:* Fuera de jornada (${rdNowForFooter.statusDetail}). Puedes apartar tu equipo ahora mismo y se despacha a primera hora ${rdNowForFooter.nextOpeningStr} con pago contra entrega \u{1F69A}.`;
+      const catalogFooter = genericFamily.id === "laptop" ? `${valuePropsLine}${scheduleNoticeInFooter}
 
-\u{1F3EA} *Estamos abiertos ahora mismo en la Av. Charles de Gaulle No. 133 hasta las 6:00 PM.* Contamos con retiro en tienda f\xEDsica (efectivo o tarjeta) y entrega a domicilio con pago contra entrega en Santo Domingo \u{1F69A}.` : `
-
-\u{1F552} *Horario Todo Lapto:* Actualmente nos encontramos fuera de jornada (${rdNowForFooter.statusDetail}). Con gusto tomamos tu pedido por aqu\xED y queda apartado para despacharse a primera hora ${rdNowForFooter.nextOpeningStr} \u{1F69A}.`;
-      const catalogFooter = useConsultativeTop5 ? genericFamily.id === "laptop" ? `${scheduleNoticeInFooter}
-
-\u{1F4A1} *\xBFCu\xE1l de estas ${displayProducts.length} va m\xE1s con lo que buscas, o me dices para qu\xE9 uso y presupuesto la necesitas para filtrarte la exacta?* *(Tambi\xE9n escribe \xABmu\xE9strame todas\xBB si deseas ver las ${familyProducts.length} completas).* \u{1F6D2}` : `${scheduleNoticeInFooter}
-
-\u{1F4A1} *\xBFAlguna de estas es la que buscas, o me indicas para qu\xE9 marca/modelo la necesitas para darte la exacta?* *(Escribe \xABmu\xE9strame todas\xBB si deseas ver las ${familyProducts.length} opciones).* \u{1F6D2}` : genericFamily.id === "laptop" ? `${scheduleNoticeInFooter}
-
-*\xBFCu\xE1l de estas opciones va m\xE1s con tu presupuesto, o prefieres pasar por nuestra tienda en la Av. Charles de Gaulle #133 para probarlas en persona?* \u{1F6D2}` : `${scheduleNoticeInFooter}
+*\xBFCu\xE1l n\xFAmero te llam\xF3 m\xE1s la atenci\xF3n, o prefieres que te recomiende el ideal seg\xFAn tu uso y presupuesto?* \u{1F6D2}` : `${valuePropsLine}${scheduleNoticeInFooter}
 
 *\xBFCu\xE1l de estas opciones te aparto ahora mismo para retiro en tienda o env\xEDo a domicilio?* \u{1F6D2}`;
       sections.push(
@@ -13008,7 +13055,13 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
   const isAdvisoryQuery = isAdvisoryOrComparisonQuestion(latestQuery);
   const isWarrantyPolicyQuery = isWarrantyOrPolicyOrFeatureQuestion(latestQuery);
   const salesObjection = detectSalesObjectionType(latestQuery);
-  const budgetRescueSample = laptopsSorted.slice(0, 3).map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
+  const rescueBasic = laptopsSorted.find((p) => isBasicOrLowEndLaptop(p));
+  const rescueMidEntry = laptopsSorted.find((p) => !isBasicOrLowEndLaptop(p) && p.list_price >= 1e4 && p.list_price <= 14999);
+  const rescueBestValueI5 = laptopsSorted.find(
+    (p) => !isBasicOrLowEndLaptop(p) && p !== rescueMidEntry && /\bi5\b/i.test(`${p.name} ${p.specsSummary || ""}`)
+  );
+  const rescueList = [rescueBasic, rescueMidEntry, rescueBestValueI5].filter(Boolean);
+  const budgetRescueSample = (rescueList.length > 0 ? rescueList : laptopsSorted.slice(0, 3)).map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
   const compactOverview = isRepairQuery ? `\u{1F527} [MODO SERVICIO T\xC9CNICO / REPARACI\xD3N ACTIVO]:
 - El cliente est\xE1 consultando por un equipo en reparaci\xF3n o servicio t\xE9cnico ("${latestQuery.slice(0, 120)}").
 - EST\xC1 TERMINANTEMENTE PROHIBIDO mostrar cat\xE1logos o precios de laptops en venta.
@@ -13486,7 +13539,7 @@ async function processWarmLeadAutoFollowUps() {
   isRunningWarmFollowUps = true;
   try {
     const now = Date.now();
-    const minSilenceMs = 3 * 60 * 60 * 1e3;
+    const minSilenceMs = 90 * 60 * 1e3;
     const maxSilenceMs = 10 * 60 * 60 * 1e3;
     const teamDigits = (appConfig.evolution.teamPhone || "").replace(/\D/g, "");
     const adminDigits = (appConfig.evolution.adminPhone || "").replace(/\D/g, "");
@@ -13526,7 +13579,8 @@ async function processWarmLeadAutoFollowUps() {
       const cname = conv.customerName && !isGenericContactName(conv.customerName) ? `, ${conv.customerName.trim()}` : "";
       const firstMatch = lastBody.match(/\*1\.\*\s*\*([^*\n]+)\*/);
       const productInterest = firstMatch?.[1]?.trim() || "Opciones consultadas en cat\xE1logo";
-      const followUpText = `\xA1Hola${cname}! \u{1F60A} Paso por aqu\xED brevemente para saber si *pudiste revisar las opciones* que te envi\xE9, o si prefieres que *busquemos algo m\xE1s ajustado a tu presupuesto* o pasar a verlas en nuestro local de la Av. Charles de Gaulle #133. \xA1Quedo atento sin compromiso! \u{1F4BB}`;
+      const hasSpecificSingleModel = firstMatch && !/Cat[aá]logo completo/i.test(lastBody) && (lastBody.match(/\*\d{1,2}\.\*\s*\*/g) || []).length <= 2;
+      const followUpText = hasSpecificSingleModel ? `\xA1Hola${cname}! \u{1F60A} Paso brevemente para saber si te animas con la *${productInterest}* (recuerda que incluye *6 meses de garant\xEDa por escrito* y podemos envi\xE1rtela *hoy mismo con pago contra entrega* en Santo Domingo \u{1F69A}). \xBFLa apartamos o prefieres que busquemos otra opci\xF3n?` : `\xA1Hola${cname}! \u{1F60A} Paso brevemente para saber si *pudiste revisar las opciones* que te envi\xE9. Si me dices tu presupuesto o para qu\xE9 la usar\xE1s, te filtro la mejor opci\xF3n al instante \u2014 adem\xE1s tenemos *env\xEDo hoy mismo con pago contra entrega* en Santo Domingo y *6 meses de garant\xEDa por escrito* \u{1F69A}\u{1F4BB}.`;
       autoFollowUpSentSessions.add(conv.sessionId);
       const sendRes = await sendEvolutionMessageToConversation(conv, followUpText, 1200, false);
       if (sendRes.ok) {
@@ -14192,6 +14246,19 @@ ${p.website_url ? `\u{1F517} https://todolapto.com.do${p.website_url}
     }
     if (!aiReply) {
       throw new Error("No se pudo generar el texto de respuesta.");
+    }
+    if (humanOrTechEscalation || isRepairOrPickupQuery) {
+      conv.intentStatus = "servicio_tecnico";
+    } else if (toolsExecuted.includes("odoo_crear_cotizacion") || toolsExecuted.includes("registrar_pedido")) {
+      conv.intentStatus = "pedido_confirmado";
+    } else if (conv.intentStatus !== "pedido_confirmado" && conv.intentStatus !== "comprobante_enviado") {
+      if (isQuotationOrBuyQuery || /\b(apartar|apartala|apartame|quiero\s+comprarl|la\s+quiero|lo\s+quiero|envio\s+a|delivery|transferencia|cuenta\s+de\s+banco|voy\s+a\s+pasar|pasar\s+hoy)\b/i.test(
+        normalizedForIntent
+      )) {
+        conv.intentStatus = "esperando_pago";
+      } else if (conv.intentStatus === "explorando" && (isGenericCategoryInquiry || isUseCaseRecommendationQuery || Boolean(directSelectionOrDiscount) || detectRequestedSpecs(baseCustomerText).length > 0 || Boolean(detectRequestedBrandOrLine(baseCustomerText)) || /RD\$\s*\d/i.test(aiReply))) {
+        conv.intentStatus = "interesado";
+      }
     }
     recordDiagnosticStage({
       correlationId: effCorrelationId,
