@@ -3886,7 +3886,7 @@ async function callGeminiApi(options) {
 }
 async function callOpenAiChat(options) {
   const model = options.model || "gpt-4o-mini";
-  const isReasoningModel = model.startsWith("o1") || model.startsWith("o3");
+  const isReasoningModel = /^(?:o\d|gpt-5)/i.test(model);
   const openaiUrl = resolveChatCompletionsUrl(
     appConfig.aiProvider?.openaiBaseUrl,
     "https://api.openai.com/v1/chat/completions"
@@ -3906,7 +3906,7 @@ async function callOpenAiChat(options) {
   const bodyPayload = {
     model,
     messages,
-    ...isReasoningModel ? { max_completion_tokens: 1024 } : { temperature: options.temperature ?? 0.35, max_tokens: 1024 },
+    ...isReasoningModel ? { max_completion_tokens: 4096 } : { temperature: options.temperature ?? 0.35, max_tokens: 1024 },
     ...options.jsonMode ? { response_format: { type: "json_object" } } : {}
   };
   const t0 = Date.now();
@@ -8498,10 +8498,10 @@ function detectRequestedUseCase(text) {
       )
     };
   }
-  if (/\b(programar|programaci[oó]n|programador|desarrollo|software|ingenier[ií]a|arquitectura|autocad|dise[ñn]o|edici[oó]n|render|multitarea\s*pesada)\b/i.test(s)) {
+  if (/\b(programar|programaci[oó]n|programador|desarrollo|software|ingenier[ií]a|arquitectura|autocad|dise[ñn]o|edici[oó]n|editar|render|multitarea\s*pesada|contenidos?|creador(?:a|es)?|tiktoker|youtuber|influencer|photoshop|illustrator|premiere|capcut|after\s*effects|davinci|lightroom)\b/i.test(s)) {
     return {
       id: "programacion",
-      label: "Programaci\xF3n, Ingenier\xEDa, Dise\xF1o y Multitarea Avanzada",
+      label: "Programaci\xF3n, Ingenier\xEDa, Dise\xF1o, Edici\xF3n y Creaci\xF3n de Contenido",
       pitch: "Laptops empresariales de alto desempe\xF1o con procesadores Intel Core i5 (8va/10ma/11va Gen) e Intel Core i7, 8GB a 16GB de RAM y almacenamiento SSD NVMe.",
       matcher: (p) => p.category === "laptop" && Boolean(
         p.useCases?.some((u) => u.toLowerCase().includes("programaci\xF3n")) || p.list_price >= 15e3
@@ -8559,9 +8559,9 @@ function isQuotationOrPurchaseIntent(raw) {
     norm
   );
 }
-function detectGenericProductFamily(query) {
+function detectGenericProductFamily(query, allowAdvisory = false) {
   if (!query) return null;
-  if (isRepairOrWorkshopMessage(query) || isQuotationOrPurchaseIntent(query) || isAdvisoryOrComparisonQuestion(query) || isWarrantyOrPolicyOrFeatureQuestion(query)) {
+  if (isRepairOrWorkshopMessage(query) || isQuotationOrPurchaseIntent(query) || !allowAdvisory && isAdvisoryOrComparisonQuestion(query) || isWarrantyOrPolicyOrFeatureQuestion(query)) {
     return null;
   }
   const s = query.toLowerCase().replace(/https?:\/\/\S+/gi, " ").replace(/\btodo\s*lapto\b/gi, " ");
@@ -8947,6 +8947,128 @@ function detectRequestedSpecs(text) {
     });
   }
   return specs;
+}
+function isRecommendationRequest(text) {
+  if (!text) return false;
+  const norm = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/\bpara\s+que\s+sirve/i.test(norm)) return false;
+  return (
+    // Reasons, doubts and quality: "¿por qué es más cara?", "¿no es muy vieja?", "¿vale la pena?"
+    /\b(por\s*que\s+(?:la|el|las|los|es|son|cuesta\w*|vale\w*|tan)|vale\s+la\s+pena|muy\s+viej[oa]s?|me\s+va\s+a\s+(?:durar|servir|aguantar)|(?:es|son|sale|salen)\s+(?:muy\s+)?(?:buen[oa]s?|mal[oa]s?|rapid[oa]s?|lent[oa]s?))\b/i.test(
+      norm
+    ) || // Facts about an item: upgrades, software, battery
+    /\b((?:le|se\s+le)\s+(?:puedo|puede|pueden|podria)\s+(?:poner|agregar|ampliar|subir|cambiar|instalar|aumentar)|(?:trae|traen|tiene|tienen|incluye|viene)\s+(?:con\s+)?(?:windows|office|word|excel|camara|bluetooth|wifi|hdmi|huella|teclado|pantalla|licencia)|cuanto\s+(?:tiempo\s+)?(?:le\s+)?dura)\b/i.test(
+      norm
+    ) || // Needs described in the customer's words, several units, financing
+    /\b(que\s+(?:necesito|me\s+hace\s+falta)|cuanto\s+(?:me\s+)?(?:sale|saldria|seria|costaria)\s+(?:todo|en\s+total|por\s+tod[oa]s)|(?:necesito|quiero|busco)\s+(?:[2-9]|dos|tres|cuatro|cinco|varias)\s+(?:laptops?|computadoras?|equipos?|pcs?)|cuotas|a\s+credito|financ\w*|a\s+plazos)\b/i.test(
+      norm
+    ) || /\b(recom[ie]+nd\w*|recomendacion\w*|aconsej\w*|sugier\w*|sugerencia\w*|me\s+conviene\w*)\b/i.test(norm) || /\bcual(?:es)?\b[\s\S]{0,40}\b(mejor|sirven?|funcionan?|conviene\w*|compro|elijo|escojo|cojo|llevo|aguantan?|corren?|potentes?|rapidas?|puedo\s+(?:jugar|usar|trabajar))\b/i.test(
+      norm
+    ) || /\b(sirven?|serviria|funcionan?|funcionaria|da|dan)\s+(?:bien\s+)?para\b/i.test(norm) || /\b(aguantan?|aguantaria|soportan?|corren?|mueven?|puedo\s+(?:jugar|editar|instalar|programar))\b/i.test(norm)
+  );
+}
+function isBatteryLifeQuestion(text) {
+  const norm = (text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /\b(duran?|duracion|horas)\b[\s\S]{0,40}\bbateria|\bbateria\b[\s\S]{0,40}\b(duran?|duracion|horas)\b/i.test(norm);
+}
+function isAdvisorModeQuery(text) {
+  if (isBatteryLifeQuestion(text) && !isRepairOrWorkshopMessage(text)) return true;
+  return (isRecommendationRequest(text) || isAdvisoryOrComparisonQuestion(text)) && !isRepairOrWorkshopMessage(text) && !isQuotationOrPurchaseIntent(text) && !isWarrantyOrPolicyOrFeatureQuestion(text) && !detectSalesObjectionType(text);
+}
+function buildAdvisorDirectives(userText, recentConversationText = "") {
+  const { items, isGaming } = getAdvisoryCandidates(userText, recentConversationText);
+  const lacksGpu = !items.some((p) => /\b(rtx|gtx|nvidia|quadro|radeon)\b/i.test(`${p.name} ${p.specsSummary || ""}`));
+  return `
+
+\u{1F9E0} [MODO ASESOR \u2014 ESTAS REGLAS MANDAN SOBRE CUALQUIER OTRA REGLA DE CAT\xC1LOGOS]
+El cliente pide tu criterio, NO un cat\xE1logo. Piensa como un vendedor t\xE9cnico y decide t\xFA con el INVENTARIO REAL del Apartado 3.2.
+1. Deduce del historial para qu\xE9 usar\xE1 el equipo y su presupuesto. No preguntes lo que ya dijo.
+2. Si pide recomendaci\xF3n: elige de 1 a 3 modelos (NUNCA m\xE1s de 3), di cu\xE1l es tu preferido y por qu\xE9 sus specs sirven para ESE uso. Por cada uno: nombre, precio, specs y enlace copiados tal cual del inventario.
+   - Contenido, video, dise\xF1o, ingenier\xEDa, programaci\xF3n o juegos: procesador m\xE1s potente y reciente, idealmente 16GB de RAM. Nunca gama B\xC1SICA (Celeron, Pentium, Chromebook, AMD A4/A6).
+   - Tareas escolares, ni\xF1os o navegar: gama B\xC1SICA, es lo correcto y econ\xF3mico.
+   - Si dio presupuesto, no lo superes; como mucho una opci\xF3n apenas por encima, avis\xE1ndolo.
+3. Si pregunta si un equipo concreto le sirve o aguanta algo: empieza con un s\xED o un no honesto seg\xFAn sus specs. Si no le sirve, dilo claro y ofrece 1 o 2 del inventario que s\xED.
+4. Si es una duda general (ej. diferencia entre i5 e i7): expl\xEDcala en 3 a 5 l\xEDneas, sin listar productos, y cierra preguntando para qu\xE9 lo usar\xEDa.
+5. Si no se sabe el uso ni el presupuesto, solo pregunta ambas cosas en una frase corta, sin listar equipos.
+6. Si compara equipos concretos (ej. "la 1 o la \xFAltima"), decide entre ESOS dos y no agregues otros.
+7. Si las specs dicen "de base (ampliable...)", el precio incluye solo la configuraci\xF3n base: di la base y que ampliar tiene costo adicional.
+8. Contesta EXACTAMENTE lo que pregunt\xF3. Si no pide un equipo (ej. cuotas, ampliar RAM, por qu\xE9 uno cuesta m\xE1s, si trae Windows, cu\xE1nto dura la bater\xEDa), responde solo eso en 2 a 4 l\xEDneas, sin listar otros equipos.
+   - Si el dato no est\xE1 en tus instrucciones ni en el inventario (horas de bater\xEDa, licencias, programas incluidos, financiamiento), NO lo inventes ni des cifras: di que lo confirmas con el t\xE9cnico.
+   - Si pide equipos para varias personas, elige uno para cada una seg\xFAn su uso, respeta las unidades en stock y suma el total en RD$.
+9. Solo existen los equipos del INVENTARIO REAL. Los modelos nombrados en otras partes de tus instrucciones son ejemplos viejos: no los ofrezcas. No digas que no tenemos equipos si alguno del inventario sirve.${isGaming && lacksGpu ? "\n10. OBLIGATORIO EN ESTA RESPUESTA: avisa con claridad que ninguno trae tarjeta gr\xE1fica dedicada, as\xED que juegos como ese ir\xEDan solo en calidad baja, y los m\xE1s nuevos o pesados no correr\xEDan bien." : ""}${isBatteryLifeQuestion(userText) ? "\n11. OBLIGATORIO EN ESTA RESPUESTA: PROHIBIDO escribir una cantidad de horas de bater\xEDa. Son equipos reacondicionados y no tenemos ese dato medido: di que depende del uso y del estado de la bater\xEDa, que se revisa antes de entregar, y ofrece que el t\xE9cnico le confirme la de ese equipo." : ""}${/\b(cuotas|a\s+cr[eé]dito|financ\w*|a\s+plazos)(?![a-zé])/i.test(userText) ? "\n12. OBLIGATORIO EN ESTA RESPUESTA: salvo que tus instrucciones digan expresamente algo sobre cuotas o financiamiento, no afirmes que s\xED ni que no: menciona los m\xE9todos de pago que s\xED conoces y di que un asesor le confirma si hay opci\xF3n de cuotas." : ""}`;
+}
+function extractCustomerOwnWords(text) {
+  const m = (text || "").match(/Consulta del cliente:\s*"([\s\S]*)"\s*$/);
+  return (m ? m[1] : text || "").trim();
+}
+function getAdvisoryCandidates(latestText, recentConversationText = "") {
+  const inStock = products.filter((p) => p.virtual_available > 0 && p.list_price > 1);
+  let family = null;
+  for (const line of [latestText, ...recentConversationText.split("\n")]) {
+    family = detectGenericProductFamily(line, true);
+    if (family || detectRequestedUseCase(line)) break;
+  }
+  if (family && family.id !== "laptop") {
+    const items2 = inStock.filter(family.matcher).filter((p) => family.isCable || !isCableOrWiringItem(p.name, p.odooCategory)).sort((a, b) => a.list_price - b.list_price).slice(0, 40);
+    if (items2.length > 0) return { label: family.label, items: items2, omittedBasic: [], isGaming: false };
+  }
+  let useCase = null;
+  let budget = null;
+  for (const line of [latestText, ...recentConversationText.split("\n")]) {
+    useCase = useCase || detectRequestedUseCase(line);
+    budget = budget || extractBudgetQuery(line);
+  }
+  let items = inStock.filter((p) => p.category === "laptop").sort((a, b) => computeLaptopPerformanceScore(b) - computeLaptopPerformanceScore(a));
+  if (budget) {
+    const affordable = items.filter((p) => p.list_price <= budget.max);
+    if (affordable.length > 0) items = affordable;
+  }
+  let omittedBasic = [];
+  if (useCase?.id === "programacion" || useCase?.id === "gaming") {
+    const capable = items.filter((p) => !isBasicOrLowEndLaptop(p));
+    if (capable.length > 0) {
+      omittedBasic = items.filter(isBasicOrLowEndLaptop);
+      items = capable;
+    }
+  }
+  return { label: "Laptops", items, omittedBasic, isGaming: useCase?.id === "gaming" };
+}
+function describeConfigurableSpecs(specs) {
+  const toGb = (v) => parseInt(v, 10) * (/tb/i.test(v) ? 1024 : 1);
+  return specs.replace(/\b(RAM|Disco):\s*([^|·]*\/[^|·]*)/gi, (full, label, options) => {
+    const sizes = Array.from(new Set((options.match(/\d+\s*[GT]B/gi) || []).map((v) => v.replace(/\s+/g, "").toUpperCase())));
+    if (sizes.length < 2) return full;
+    sizes.sort((a, b) => toGb(a) - toGb(b));
+    return `${label === "RAM" ? "RAM" : "SSD"} ${sizes[0]} de base (ampliable a ${sizes.slice(1).join(" o ")} con costo adicional) `;
+  });
+}
+function formatAdvisoryInventory(items) {
+  return items.map((p) => {
+    const tier = p.category !== "laptop" ? "" : isBasicOrLowEndLaptop(p) ? " | Gama B\xC1SICA" : " | Gama media/alta";
+    const specs = describeConfigurableSpecs(p.specsSummary || p.description_sale || "sin especificaciones publicadas").replace(/\s+/g, " ").slice(0, 260);
+    const link = p.website_url ? ` | https://todolapto.com.do${p.website_url}` : "";
+    return `- ${p.name} | RD$${p.list_price.toLocaleString()} | ${p.virtual_available} en stock | ${p.condition || "Usado / Reacondicionado"}${tier} | ${specs}${link}`;
+  }).join("\n");
+}
+function buildInventoryRecommendation(userText, recentConversationText = "") {
+  const { label, items } = getAdvisoryCandidates(userText, recentConversationText);
+  const budget = extractBudgetQuery(userText);
+  const useCase = detectRequestedUseCase(userText);
+  const affordable = budget ? items.filter((p) => p.list_price <= budget.max) : items;
+  let pool = affordable.length > 0 ? affordable : items;
+  if (useCase) {
+    const matching = pool.filter(useCase.matcher);
+    if (matching.length > 0) pool = matching;
+  }
+  const picks = pool.slice(0, 3);
+  if (picks.length === 0) {
+    return "Cu\xE9ntame un poco m\xE1s para recomendarte bien: \xBFpara qu\xE9 lo vas a usar y qu\xE9 presupuesto aproximado tienes? \u{1F60A}";
+  }
+  return `De lo que tenemos en stock ahora mismo en ${label}, estas son las que te recomiendo${useCase ? " para ese uso" : ""}:
+
+${picks.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n")}
+
+\xBFQu\xE9 presupuesto tienes en mente, para decirte cu\xE1l de estas te conviene m\xE1s? \u{1F60A}`;
 }
 function isAdvisoryOrComparisonQuestion(text) {
   if (!text) return false;
@@ -12733,6 +12855,9 @@ Ya le pas\xE9 tu consulta a uno de nuestros *asesores de ventas* \u{1F468}\u200D
     const reply = `\xA1Claro que s\xED${namePart}! \u{1F60A} Ya le pas\xE9 tu solicitud a uno de nuestros *asesores de ventas* \u{1F468}\u200D\u{1F4BC} para que te atienda personalmente por aqu\xED en unos minutos y te ayude con el descuento. \xA1Estamos a tu orden! \u{1F64C}`;
     return { reply, advisorAlertText: alertText };
   }
+  if (isRecommendationRequest(cleanUserText)) {
+    return null;
+  }
   if (isQuotationOrPurchaseIntent(cleanUserText)) {
     return null;
   }
@@ -12915,7 +13040,7 @@ function resolveDirectCatalogReply(rawText, conv, hasQuote = false) {
   if (isCustomerSellingOrStoreBuyingQuery(cleaned)) {
     return null;
   }
-  if (isSimpleConversationalMessage(cleaned) || isAdvisoryOrComparisonQuestion(cleaned) || isWarrantyOrPolicyOrFeatureQuestion(cleaned) || Boolean(detectSalesObjectionType(cleaned))) {
+  if (isSimpleConversationalMessage(cleaned) || isRecommendationRequest(cleaned) || isAdvisoryOrComparisonQuestion(cleaned) || isWarrantyOrPolicyOrFeatureQuestion(cleaned) || Boolean(detectSalesObjectionType(cleaned))) {
     return null;
   }
   if (/\b(apartar|ap[aá]rtame|lo\s*quiero|la\s*quiero|me\s*llevo|comprar|hacer\s*pedido|mi\s*direcci[oó]n|env[ií]amelo|m[aá]ndamelo|calle|sector|avenida|residencial|urbanizaci[oó]n|contra\s*entrega|ya\s*transfer[ií]|comprobante)\b/i.test(
@@ -13016,7 +13141,10 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
   const recentConversationText = (conv?.messages || []).filter((m) => m.sender === "customer").slice(-6).reverse().map((m) => [m.transcription || m.content || "", m.aiAnalysis || ""].filter(Boolean).join(" ")).join("\n");
   const isRepairQuery = isRepairOrWorkshopMessage(latestQuery);
   const isQuotationQuery = !isRepairQuery && isQuotationOrPurchaseIntent(latestQuery);
-  const relevantHighlight = isRepairQuery ? "" : getRelevantProductsHighlight(latestQuery, quotedContext, recentConversationText);
+  const customerOwnWords = extractCustomerOwnWords(latestQuery);
+  const salesObjection = detectSalesObjectionType(latestQuery);
+  const isRecommendationQuery = isAdvisorModeQuery(customerOwnWords);
+  const relevantHighlight = isRepairQuery || isRecommendationQuery ? "" : getRelevantProductsHighlight(latestQuery, quotedContext, recentConversationText);
   const inStock = products.filter((p) => p.virtual_available > 0 && p.list_price > 1);
   const inStockCount = inStock.length;
   const laptopCount = inStock.filter((p) => p.category === "laptop").length;
@@ -13052,9 +13180,11 @@ function buildMasterSalesSystemInstruction(conv, latestQuery = "") {
   const minPrinter = printersSorted[0]?.list_price || 2500;
   const monitorsSorted = [...inStock.filter((p) => p.category === "monitor" && !isCableOrWiringItem(p.name, p.odooCategory) && p.list_price >= 1500)].sort((a, b) => a.list_price - b.list_price);
   const minMonitor = monitorsSorted[0]?.list_price || 2e3;
-  const isAdvisoryQuery = isAdvisoryOrComparisonQuestion(latestQuery);
   const isWarrantyPolicyQuery = isWarrantyOrPolicyOrFeatureQuestion(latestQuery);
-  const salesObjection = detectSalesObjectionType(latestQuery);
+  const advisoryCandidates = getAdvisoryCandidates(customerOwnWords, recentConversationText);
+  const advisoryInventoryBlock = `INVENTARIO REAL EN STOCK \u2014 ${advisoryCandidates.label} (${advisoryCandidates.items.length} modelos; \xFAnica fuente v\xE1lida de modelos, specs, precios y enlaces):
+${formatAdvisoryInventory(advisoryCandidates.items)}${advisoryCandidates.omittedBasic.length > 0 ? `
+EQUIPOS B\xC1SICOS EN STOCK QUE NO SIRVEN PARA ESTE USO (no los recomiendes; si pregunta por uno de ellos, dile que no le sirve): ${advisoryCandidates.omittedBasic.map((p) => p.name).join(", ")}` : ""}`;
   const rescueBasic = laptopsSorted.find((p) => isBasicOrLowEndLaptop(p));
   const rescueMidEntry = laptopsSorted.find((p) => !isBasicOrLowEndLaptop(p) && p.list_price >= 1e4 && p.list_price <= 14999);
   const rescueBestValueI5 = laptopsSorted.find(
@@ -13082,10 +13212,7 @@ ${budgetRescueSample}` : salesObjection === "condition_trust" ? `\u{1F3AF} [MODO
   * Productos nuevos de caja (equipos, cargadores y accesorios nuevos): **1 a\xF1o de garant\xEDa**.
   * Productos reacondicionados Clase A (y el cargador incluido con la laptop): **6 meses de garant\xEDa certificada por escrito**.
   * Si el cargador o equipo presenta una falla de funcionamiento dentro de su per\xEDodo de garant\xEDa (y no es por da\xF1o f\xEDsico, golpes, cables partidos o alto voltaje), **s\xED se eval\xFAa en nuestro taller y se cambia o resuelve bajo garant\xEDa**.
-  * Si el cliente ya compr\xF3 con nosotros y le est\xE1 fallando, p\xEDdele su **n\xFAmero de orden** (en la **parte superior de la hoja entregada**) o una **foto de la hoja** (recepci\xF3n de garant\xEDas: lunes a viernes de 8:30 AM a 6:00 PM en *Av. Charles de Gaulle No. 133*).` : isAdvisoryQuery ? `\u{1F4A1} [MODO PREGUNTA INFORMATIVA / COMPARACI\xD3N ACTIVO]:
-- El cliente est\xE1 haciendo una pregunta comparativa o de asesor\xEDa ("${latestQuery.slice(0, 120)}").
-- Responde \xDANICAMENTE explicando esa diferencia o duda t\xE9cnica de forma clara, amable y directa (3 a 5 l\xEDneas) y preg\xFAntale para qu\xE9 uso necesita el equipo.
-- EST\xC1 TERMINANTEMENTE PROHIBIDO enviar cat\xE1logos completos o listas de productos en este mensaje.` : `RESUMEN EJECUTIVO DE INVENTARIO ODOO Y SERVICIOS EN TIEMPO REAL (${inStockCount} productos activos en stock f\xEDsico en Av. Charles de Gaulle #133):
+  * Si el cliente ya compr\xF3 con nosotros y le est\xE1 fallando, p\xEDdele su **n\xFAmero de orden** (en la **parte superior de la hoja entregada**) o una **foto de la hoja** (recepci\xF3n de garant\xEDas: lunes a viernes de 8:30 AM a 6:00 PM en *Av. Charles de Gaulle No. 133*).` : isRecommendationQuery ? advisoryInventoryBlock : `RESUMEN EJECUTIVO DE INVENTARIO ODOO Y SERVICIOS EN TIEMPO REAL (${inStockCount} productos activos en stock f\xEDsico en Av. Charles de Gaulle #133):
 - \u{1F4BB} Laptops y Chromebooks (${laptopCount} modelos): desde RD$${minLaptop.toLocaleString()} hasta RD$${maxLaptop.toLocaleString()} (Dell Latitude, Lenovo ThinkPad, HP ProBook, Asus, Acer \u2014 Reacondicionadas Clase A con 6 meses de garant\xEDa y Nuevas con 1 a\xF1o).
 - \u{1F5A8}\uFE0F Impresoras (${printersSorted.length} modelos): desde RD$${minPrinter.toLocaleString()}.
 - \u{1F5A5}\uFE0F Monitores (${monitorsSorted.length} modelos): desde RD$${minMonitor.toLocaleString()}.
@@ -13097,7 +13224,10 @@ ${budgetRescueSample}` : salesObjection === "condition_trust" ? `\u{1F3AF} [MODO
 2. **AMPLIACIONES DE RAM / SSD Y VARIANTE "AGOTADO" EN WEB:** Los equipos en \`todolapto.com.do\` se publican con base de **8 GB** o **16 GB RAM** y permiten ampliaci\xF3n f\xEDsica a **16 GB o 32 GB RAM** y mayor SSD instalada por nuestro t\xE9cnico pagando solo la diferencia. Si un cliente pide **16 GB o 32 GB** o dice que una variante sale **"Agotado"** en la web, **NUNCA des la venta por perdida**: conf\xEDrmale que **s\xED tenemos el equipo base** y que le instalamos la ampliaci\xF3n que necesite.
 3. Los clientes escriben con abreviaturas ("k", "q", "xfa"), jerga dominicana o errores de teclado. Interpreta siempre su intenci\xF3n real usando el historial completo.
 4. Si pregunta qu\xE9 vendemos, qu\xE9 ofrecemos, qu\xE9 servicios tenemos o pide ver opciones en general (sin importar c\xF3mo lo escriba), pres\xE9ntale de inmediato las categor\xEDas anteriores con sus rangos de precios reales y preg\xFAntale cu\xE1l categor\xEDa desea ver completa.
-5. Si escribi\xF3 una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cu\xE9ntame qu\xE9 equipo o servicio necesitas"; p\xEDdele amablemente aclarar qu\xE9 quiso decir mientras le recuerdas brevemente nuestras categor\xEDas (Laptops, Impresoras, Monitores o Reparaci\xF3n).`;
+5. Si escribi\xF3 una palabra suelta con error de teclado (ej. "Nekfe"), NO repitas el saludo de bienvenida ni digas "Cu\xE9ntame qu\xE9 equipo o servicio necesitas"; p\xEDdele amablemente aclarar qu\xE9 quiso decir mientras le recuerdas brevemente nuestras categor\xEDas (Laptops, Impresoras, Monitores o Reparaci\xF3n).
+6. Cuando menciones un equipo, usa solo los de esta lista y copia su precio, specs y enlace tal cual. No la env\xEDes completa salvo que pida ver todos.
+
+${advisoryInventoryBlock}`;
   const inventoryContext = (relevantHighlight ? `RESUMEN DE INVENTARIO ODOO EN TIEMPO REAL (${inStockCount} productos activos en stock vendible):
 ${relevantHighlight}` : compactOverview) + quotationDirective;
   const learnedContext = getLearnedInsightsPromptContext();
@@ -13473,61 +13603,80 @@ async function processAndExecuteCrmTools(rawAiResponse, conv) {
   }
   return { cleanText, toolsExecuted };
 }
-function enforceRealInventoryOnAiReply(candidateReply, userText, fallbackCatalogBlock) {
-  if (!candidateReply) return candidateReply;
-  const realShopPaths = new Set(
-    products.filter((p) => p.virtual_available > 0 && p.website_url).map((p) => String(p.website_url).trim().toLowerCase())
-  );
-  const urlMatches = candidateReply.match(/https?:\/\/(?:www\.)?todolapto\.com\.do(\/shop\/[^\s)\]*_"'<>]+)/gi) || [];
-  let hasFakeUrl = false;
-  for (const fullUrl of urlMatches) {
-    const pathMatch = fullUrl.match(/(\/shop\/[^\s)\]*_"'<>]+)/i);
-    const shopPath = (pathMatch?.[1] || "").replace(/[.,;!?*_"'<>`]+$/, "").toLowerCase();
-    if (shopPath && /-\d+$/.test(shopPath) && !realShopPaths.has(shopPath)) {
-      hasFakeUrl = true;
-      break;
+function verifyAiReplyAgainstInventory(candidateReply) {
+  if (!candidateReply || products.length === 0) return { reply: candidateReply, hasUnknownProduct: false };
+  const norm = (v) => v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const linkable = products.filter((p) => p.virtual_available > 0 && p.website_url).map((p) => ({
+    path: String(p.website_url).trim(),
+    name: norm(p.name).replace(/^(?:laptop|impresora|monitor|tablet)\s+/, ""),
+    price: p.list_price
+  })).filter((p) => p.name.length >= 5);
+  const byPath = new Map(linkable.map((p) => [p.path.toLowerCase(), p]));
+  let hasUnknownProduct = false;
+  let previousLinkEnd = 0;
+  const reply = candidateReply.replace(/\[[^\]\n]*\]\((https?:\/\/(?:www\.)?todolapto\.com\.do\/[^\s)]*)\)/gi, "$1").replace(
+    /https?:\/\/(?:www\.)?todolapto\.com\.do(\/shop\/[^\s)\]*_"'<>]+)/gi,
+    (full, rawPath, offset, whole) => {
+      const cleanPath = rawPath.replace(/[.,;!?`]+$/, "");
+      const trailing = rawPath.slice(cleanPath.length);
+      const rawContext = whole.slice(Math.max(previousLinkEnd, offset - 700), offset);
+      const context = ` ${norm(rawContext)} `;
+      const prices = (rawContext.match(/RD\$\s?[\d,]+/g) || []).map((v) => Number(v.replace(/[^\d]/g, "")));
+      const priceFits = (price) => prices.length === 0 || prices.includes(price);
+      previousLinkEnd = offset + full.length;
+      if (/^\/shop\/category\//i.test(cleanPath)) return full;
+      const linked = byPath.get(cleanPath.toLowerCase());
+      if (linked && priceFits(linked.price)) return full;
+      const nearest = linkable.filter((p) => priceFits(p.price) && context.includes(` ${p.name} `)).sort((a, b) => context.lastIndexOf(b.name) - context.lastIndexOf(a.name) || b.name.length - a.name.length)[0];
+      const idSuffix = cleanPath.match(/-(\d{2,})$/)?.[0];
+      const match = nearest || (idSuffix ? linkable.find((p) => priceFits(p.price) && p.path.endsWith(idSuffix)) : void 0);
+      if (match) return `https://todolapto.com.do${match.path}${trailing}`;
+      hasUnknownProduct = true;
+      return "";
+    }
+  ).replace(/^[^\S\n]*(?:[-•]\s*)?🔗[^\S\n]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  const stockNames = products.filter((p) => p.virtual_available > 0).map((p) => ({ name: norm(p.name), price: p.list_price }));
+  const offerRegex = /(?:^|\n)\s*\*{0,2}\d{1,2}\.\*{0,2}\s*\*{1,2}([^*\n]{4,90})\*{1,2}([\s\S]{0,120}?)RD\$\s?([\d,]+)/g;
+  for (const m of candidateReply.matchAll(offerRegex)) {
+    const offered = norm(m[1]);
+    const price = Number(m[3].replace(/,/g, ""));
+    if (!stockNames.some((p) => p.price === price || p.name.includes(offered) || offered.includes(p.name))) {
+      hasUnknownProduct = true;
     }
   }
-  const lowerReply = candidateReply.toLowerCase();
   const fakeGamingNames = ["hp omen", "dell g5", "legion 5", "rog strix", "acer nitro", "hp-15-dw1085nr"];
-  const hasFakeModelName = fakeGamingNames.some(
+  const lowerReply = candidateReply.toLowerCase();
+  const saysNotAvailable = /\b(no\s+(?:lo\s+|la\s+|los\s+|las\s+)?(?:tenemos|contamos|disponemos|manejamos))\b/i.test(candidateReply);
+  if (!saysNotAvailable && fakeGamingNames.some(
     (fake) => lowerReply.includes(fake) && !products.some((p) => p.virtual_available > 0 && p.name.toLowerCase().includes(fake))
-  );
-  if (!hasFakeUrl && !hasFakeModelName) {
-    return candidateReply;
+  )) {
+    hasUnknownProduct = true;
   }
-  console.warn(`\u{1F6E1}\uFE0F [Anti-Hallucination Guard]: Bloqueada respuesta con producto/URL inexistente en Odoo (fakeUrl=${hasFakeUrl}, fakeModel=${hasFakeModelName}).`);
-  const storeFallback = resolveDirectStoreQuestion(userText);
-  if (storeFallback) {
-    return storeFallback;
-  }
-  if (isAdvisoryOrComparisonQuestion(userText) || isWarrantyOrPolicyOrFeatureQuestion(userText) || /\b(no\s+tenemos|no\s+contamos|actualmente\s+no\s+disponemos)\b/i.test(candidateReply)) {
-    const cleaned = candidateReply.replace(/🔗?\s*https?:\/\/(?:www\.)?todolapto\.com\.do\/shop\/[^\s)\]]+/gi, "").replace(/\n{3,}/g, "\n\n").trim();
-    if (cleaned.length >= 30 && !hasFakeModelName) {
-      return cleaned;
+  return { reply, hasUnknownProduct };
+}
+async function enforceRealInventoryOnAiReply(candidateReply, userText, fallbackCatalogBlock, regenerate, recentConversationText = "") {
+  const advisorMode = isAdvisorModeQuery(userText);
+  const isUsable = (v) => !v.hasUnknownProduct && Boolean(v.reply.trim()) && !(advisorMode && ((v.reply.match(/(?:^|\n)\s*\*{0,2}\d{1,2}\.\*{0,2}[^\n]*(?:\n[^\n]*){0,2}RD\$/g) || []).length > 4 || /:\s*[*_]*$/.test(v.reply)));
+  const first = verifyAiReplyAgainstInventory(candidateReply);
+  if (isUsable(first)) return first.reply;
+  console.warn("\u{1F6E1}\uFE0F [Reply Guard]: La respuesta cita productos inexistentes, vuelca el cat\xE1logo o qued\xF3 incompleta.");
+  if (fallbackCatalogBlock?.trim()) return fallbackCatalogBlock.trim();
+  if (regenerate) {
+    const { label, items } = getAdvisoryCandidates(userText, recentConversationText);
+    try {
+      const retried = await regenerate(
+        `\u26A0\uFE0F CORRECCI\xD3N: tu respuesta anterior no sirve (cit\xF3 equipos que no vendemos, envi\xF3 una lista larga o qued\xF3 cortada). Resp\xF3ndele de nuevo al cliente usando \xDANICAMENTE equipos de esta lista, con su nombre, precio, specs y enlace copiados tal cual. No menciones esta correcci\xF3n.
+
+INVENTARIO REAL \u2014 ${label}:
+${formatAdvisoryInventory(items)}`
+      );
+      const second = verifyAiReplyAgainstInventory(retried);
+      if (isUsable(second)) return second.reply;
+    } catch (err) {
+      console.warn("\u26A0\uFE0F [Anti-Hallucination Guard]: Fall\xF3 el reintento:", err?.message || err);
     }
   }
-  if (fallbackCatalogBlock && fallbackCatalogBlock.trim()) {
-    return fallbackCatalogBlock.trim();
-  }
-  const isGamingAsk = /\b(gaming|gamer|juego|juegos)\b/i.test(userText || "");
-  const asksLaptops = /\b(laptop|laptops|lapto|notebook)\b/i.test(userText || "");
-  if (!isGamingAsk && !asksLaptops) {
-    return `Por el momento no tenemos disponible ese modelo exacto en nuestro inventario actual. \u{1F60A} Si gustas, ind\xEDcanos el modelo o las especificaciones que buscas y dime si deseas que **te contacte con un t\xE9cnico** para verificar si te lo conseguimos.`;
-  }
-  const inStockLaptops = products.filter((p) => p.virtual_available > 0 && p.list_price > 1 && p.category === "laptop").sort((a, b) => b.list_price - a.list_price);
-  const topPerf = inStockLaptops.slice(0, 5);
-  if (topPerf.length > 0) {
-    const listStr = topPerf.map((p, idx) => formatWhatsAppProductBlock(p, idx)).join("\n\n");
-    const isGamingAsk2 = /\b(gaming|gamer|juego|juegos)\b/i.test(userText || "");
-    const intro = isGamingAsk2 ? `Por el momento no tenemos laptops gamer con tarjeta dedicada RTX/GTX en stock f\xEDsico, pero s\xED tenemos nuestros equipos reales m\xE1s potentes disponibles en tienda y web:` : `Aqu\xED tienes las opciones reales disponibles en nuestro inventario actual de *Todo Lapto*:`;
-    return `${intro}
-
-${listStr}
-
-\xBFTe gustar\xEDa m\xE1s detalles o apartar alguna de estas opciones reales? \u{1F6D2}`;
-  }
-  return `Por el momento no tenemos ese modelo espec\xEDfico en stock. \xBFDeseas que te muestre las laptops que s\xED tenemos disponibles hoy? \u{1F60A}`;
+  return resolveDirectStoreQuestion(userText) || buildInventoryRecommendation(userText, recentConversationText);
 }
 var autoFollowUpSentSessions = /* @__PURE__ */ new Set();
 var AUTO_FOLLOWUP_BOOT_TS = Date.now();
@@ -14083,6 +14232,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
     const conversationStateNotice = isCatalogSectionPresent ? `
 \u{1F6A8} INSTRUCCI\xD3N CR\xCDTICA DE CAT\xC1LOGO COMPLETO: El cliente est\xE1 consultando por productos o pidiendo ver cu\xE1les tenemos disponibles. EST\xC1 ESTRICTAMENTE PROHIBIDO responder en 1 o 2 l\xEDneas diciendo "S\xED tenemos disponibles, \xBFbuscas alg\xFAn modelo o presupuesto?". DEBES ENVIAR AHORA MISMO LA LISTA COMPLETA DE TODOS LOS PRODUCTOS INCLUIDOS EN LA SECCI\xD3N "=== \u{1F3AF} CAT\xC1LOGO COMPLETO OBLIGATORIO ===" O "=== \u{1F3AF} FILTRO ESTRICTO ACTIVO ===" DEL INVENTARIO (desde el *1.* hasta el \xFAltimo producto de la lista, sin omitir ninguno).` : hasPriorMessages ? `
 \u26A0\uFE0F REGLA DE CONVERSACI\xD3N EN CURSO: El cliente ya est\xE1 en medio de una conversaci\xF3n previa contigo en este chat. No vuelvas a enviar saludos de bienvenida ("\xA1Hola [Nombre]!", "Bienvenido a Todo Lapto...") y responde directo a lo que acaba de consultar.` : "";
+    const recentCustomerTextForFallback = (conv.messages || []).filter((m) => m.sender === "customer").slice(-6).reverse().map((m) => [m.transcription || m.content || "", m.aiAnalysis || ""].filter(Boolean).join(" ")).join("\n");
     const promptToSend = isSimpleMsg ? `${liveTimePromptNotice}
 
 El cliente (${conv.customerName}) acaba de enviar un saludo o cortes\xEDa: "${baseCustomerText}".
@@ -14091,7 +14241,7 @@ Responde en m\xE1ximo 1 o 2 l\xEDneas cortas y cordiales salud\xE1ndole por su n
 Mensaje actual del cliente (${conv.customerName}):
 ${customerMessageText}
 
-Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionPresent ? " cumpliendo estrictamente las instrucciones de cat\xE1logo completo:" : ":"}`;
+Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionPresent ? " cumpliendo estrictamente las instrucciones de cat\xE1logo completo:" : ":"}${isAdvisorModeQuery(baseCustomerText) ? buildAdvisorDirectives(baseCustomerText, recentCustomerTextForFallback) : ""}`;
     let aiReply = "";
     let toolsExecuted = [];
     let providerUsed = "openai";
@@ -14118,9 +14268,8 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
       baseCustomerText
     );
     const storeAnswer = humanOrTechEscalation ? null : resolveDirectStoreQuestion(baseCustomerText, conv, targetCustomerMsg.quotedMessage?.text);
-    const directQuotedReply = !humanOrTechEscalation && hasQuote ? resolveQuotedMessageDirectReply(conv, targetCustomerMsg) : null;
+    const directQuotedReply = !humanOrTechEscalation && hasQuote && !isRecommendationRequest(baseCustomerText) ? resolveQuotedMessageDirectReply(conv, targetCustomerMsg) : null;
     const genericFamily = humanOrTechEscalation ? null : detectGenericProductFamily(baseCustomerText);
-    const recentCustomerTextForFallback = (conv.messages || []).filter((m) => m.sender === "customer").slice(-6).reverse().map((m) => [m.transcription || m.content || "", m.aiAnalysis || ""].filter(Boolean).join(" ")).join("\n");
     const catalogBlockMatch = systemInstruction.match(/<!-- \[CATALOG_BLOCK_START\] -->\s*([\s\S]*?)\s*<!-- \[CATALOG_BLOCK_END\] -->/) || (genericFamily || detectRequestedSpecs(baseCustomerText).length > 0 || Boolean(detectRequestedBrandOrLine(baseCustomerText)) ? getRelevantProductsHighlight(
       baseCustomerText,
       targetCustomerMsg.quotedMessage?.text || "",
@@ -14131,7 +14280,7 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
       normalizedForIntent
     );
     const isQuotationOrBuyQuery = isQuotationOrPurchaseIntent(baseCustomerText);
-    const isUseCaseRecommendationQuery = /\b(oficina|diseno|arquitectura|ingenier|programacion|gaming|juego|juegos|universidad|estudio|estudiantes|trabajo|contabilidad|algunos de los modelos|me funcionen|para mi|recomend|cual me recomiendas|cual es mejor|presupuesto|economica|barata|baratas)\b/i.test(
+    const isUseCaseRecommendationQuery = isRecommendationRequest(baseCustomerText) || /\b(oficina|diseno|arquitectura|ingenier|programacion|gaming|juego|juegos|universidad|estudio|estudiantes|trabajo|contabilidad|algunos de los modelos|me funcionen|para mi|recomend|cual me recomiendas|cual es mejor|presupuesto|economica|barata|baratas)\b/i.test(
       normalizedForIntent
     );
     const isGenericCategoryInquiry = !storeAnswer && !hasQuote && !isStatusReply && !isRepairOrPickupQuery && !isQuotationOrBuyQuery && !isUseCaseRecommendationQuery && !directSelectionOrDiscount && !isCustomerSellingOrStoreBuyingQuery(baseCustomerText) && !isAdvisoryOrComparisonQuestion(baseCustomerText) && !isWarrantyOrPolicyOrFeatureQuestion(baseCustomerText) && !isDiscountInquiry(baseCustomerText) && !isPositionalOrNumberSelection(baseCustomerText) && !hasSpecificModelCodeInText(baseCustomerText) && (targetCustomerMsg.type !== "audio" || Boolean(targetCustomerMsg.transcription)) && targetCustomerMsg.type !== "image" && targetCustomerMsg.type !== "video" && (Boolean(genericFamily) || detectRequestedSpecs(baseCustomerText).length > 0 || Boolean(detectRequestedBrandOrLine(baseCustomerText)) || /\b(catalogo|lista de precios|lista de laptops|que laptops tienen|cuales laptops tienen|cual computadora tienes|cuales computadoras tienes|que computadora tienes|que computadoras tienen|cuales tienen|modelos disponibles|que tienen disponible)\b/i.test(
@@ -14191,7 +14340,23 @@ Responde ahora como el Agente Oficial de Ventas de Todo Lapto${isCatalogSectionP
           candidateReply = catalogBlockMatch[1].trim();
         }
       }
-      candidateReply = enforceRealInventoryOnAiReply(candidateReply, baseCustomerText, catalogBlockMatch?.[1]);
+      candidateReply = await enforceRealInventoryOnAiReply(
+        candidateReply,
+        baseCustomerText,
+        isUseCaseRecommendationQuery ? void 0 : catalogBlockMatch?.[1],
+        async (correction) => {
+          const retry = await generateTextWithConfiguredAI({
+            prompt: `${promptToSend}
+
+${correction}`,
+            systemInstruction,
+            chatMessages: historyTurns,
+            allowFallback: false
+          });
+          return (retry.text || "").replace(/<crm_tools>[\s\S]*?<\/crm_tools>/gi, "").trim();
+        },
+        recentCustomerTextForFallback
+      );
       const hasHallucinatedTemplateCatalog = /\*\(\.\.\.contin[uú]a enumerando/i.test(candidateReply) || /https:\/\/todolapto\.com\.do\/shop\/\.\.\./i.test(candidateReply) || /hp-15-dw1085nr/i.test(candidateReply);
       const isProductIntent = !isAdvisoryOrComparisonQuestion(baseCustomerText) && !isWarrantyOrPolicyOrFeatureQuestion(baseCustomerText) && (isGenericCategoryInquiry || isUseCaseRecommendationQuery || isGeneralOfferQuery || detectRequestedSpecs(baseCustomerText).length > 0 || Boolean(detectRequestedBrandOrLine(baseCustomerText)) || /\b(laptop|laptops|lapto|computadora|pc|producto|productos|impresora|monitor|tablet|accesorio|catalogo|catálogo|modelo|modelos|precio|precios)\b/i.test(
         normalizedForIntent
@@ -14782,7 +14947,7 @@ ${baseText}` : baseText;
           modelUsed: directSelectionOrDiscount.advisorAlertText ? "discount-advisor-escalation" : "catalog-selection-engine"
         });
       }
-      if (hasQuote) {
+      if (hasQuote && !isRecommendationRequest(baseText)) {
         const directQuotedReply = resolveQuotedMessageDirectReply(conv, effectiveLastMsg);
         if (directQuotedReply) {
           return res.json({
@@ -14827,7 +14992,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
 Mensaje actual del cliente:
 ${queryText}
 
-Responde siguiendo las reglas del Agente Oficial de Ventas de Todo Lapto de forma clara, precisa y directa al grano:`;
+Responde siguiendo las reglas del Agente Oficial de Ventas de Todo Lapto de forma clara, precisa y directa al grano:${isAdvisorModeQuery(baseText) ? buildAdvisorDirectives(baseText) : ""}`;
     const result = await generateTextWithConfiguredAI({
       prompt: promptToSend,
       systemInstruction,
@@ -14836,7 +15001,17 @@ Responde siguiendo las reglas del Agente Oficial de Ventas de Todo Lapto de form
     });
     const processedDraft = await processAndExecuteCrmTools(result.text, conv);
     let cleanText = directCatalogAnswer && isTruncatedCatalogIntro(processedDraft.cleanText) && directCatalogAnswer.length > 350 ? directCatalogAnswer : processedDraft.cleanText;
-    cleanText = enforceRealInventoryOnAiReply(cleanText, baseText, directCatalogAnswer || void 0);
+    cleanText = await enforceRealInventoryOnAiReply(cleanText, baseText, directCatalogAnswer || void 0, async (correction) => {
+      const retry = await generateTextWithConfiguredAI({
+        prompt: `${promptToSend}
+
+${correction}`,
+        systemInstruction,
+        chatMessages: historyTurns,
+        allowFallback: false
+      });
+      return (retry.text || "").replace(/<crm_tools>[\s\S]*?<\/crm_tools>/gi, "").trim();
+    });
     const toolsExecuted = processedDraft.toolsExecuted;
     res.json({
       success: true,
