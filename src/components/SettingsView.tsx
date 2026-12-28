@@ -43,9 +43,7 @@ const AI_MODELS_BY_PROVIDER: Record<AIProviderType, { id: string; label: string;
     { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview (Multimodal Avanzado)', badge: 'Flagship' },
   ],
   openai: [
-    { id: 'gpt-4o-mini', label: 'GPT-4o Mini (Recomendado — Rápido para Ventas en WhatsApp)', badge: 'Velocidad' },
-    { id: 'gpt-4o', label: 'GPT-4o Omni (Máxima Capacidad y Visión)', badge: 'Flagship' },
-    { id: 'o3-mini', label: 'OpenAI o3-mini (Razonamiento Comercial)', badge: 'Reasoning' },
+    { id: 'gpt-4o', label: 'GPT-4o (Recomendado — Razona y recomienda con tu inventario)', badge: 'Flagship' },
   ],
   deepseek: [
     { id: 'deepseek-chat', label: 'DeepSeek-V3 Chat (Económico y Eficiente)', badge: 'Económico' },
@@ -80,7 +78,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdateConf
     config.aiProvider?.provider || (initialLocalAi.provider as AIProviderType) || 'openai'
   );
   const [aiModel, setAiModel] = useState<string>(
-    config.aiProvider?.model || initialLocalAi.model || 'gpt-4o-mini'
+    config.aiProvider?.model || initialLocalAi.model || 'gpt-4o'
   );
   const [aiTemperature, setAiTemperature] = useState<number>(
     config.aiProvider?.temperature ?? initialLocalAi.temperature ?? 0.35
@@ -863,7 +861,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, onUpdateConf
               type="button"
               onClick={() => {
                 setAiProvider('openai');
-                const defaultModel = 'gpt-4o-mini';
+                const defaultModel = 'gpt-4o';
                 setAiModel(defaultModel);
                 syncAiConfigImmediately({ provider: 'openai', model: defaultModel });
               }}

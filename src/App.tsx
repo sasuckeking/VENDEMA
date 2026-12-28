@@ -571,12 +571,12 @@ export default function App() {
               const isServerMissingKey = !serverAi.openaiApiKey;
               const needsPushToServer = isSavedRealKey && isServerMissingKey;
 
-              const validModels = ['gpt-4o-mini', 'gpt-4o', 'o3-mini'];
+              const validModels = ['gpt-4o'];
               const resolvedModel = validModels.includes(serverAi.model)
                 ? serverAi.model
                 : validModels.includes(savedAi.model)
                 ? savedAi.model
-                : 'gpt-4o-mini';
+                : 'gpt-4o';
 
               const mergedAi = {
                 ...savedAi,

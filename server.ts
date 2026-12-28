@@ -444,11 +444,18 @@ function syncCredentialsToEnv(cfg: AppConfig, persistToFile = false) {
   }
 }
 
+const DEFAULT_OPENAI_MODEL = 'gpt-4o';
+// gpt-4o-mini ignores the advisor rules too often and OpenAI retired o3-mini, so saved configs that still name them use gpt-4o
+function normalizeAiModel(model?: string): string {
+  const m = String(model || '').trim();
+  return !m || m === 'gpt-4o-mini' || m === 'o3-mini' ? DEFAULT_OPENAI_MODEL : m;
+}
+
 let appConfig: AppConfig = {
   globalAiActive: true,
   aiProvider: {
     provider: 'openai',
-    model: 'gpt-4o-mini',
+    model: DEFAULT_OPENAI_MODEL,
     temperature: 0.35,
     customInstructions: '',
     systemPrompt: OFFICIAL_TODO_LAPTO_MASTER_PROMPT,
@@ -600,10 +607,7 @@ function loadPersistedConfig() {
         const rawSavedProvider = saved.aiProvider.provider;
         const savedProvider = (rawSavedProvider === 'gemini' || !rawSavedProvider ? 'openai' : rawSavedProvider) as AIProviderType;
         const savedModel = String(saved.aiProvider.model || '').trim();
-        let migratedModel = savedModel;
-        if (!migratedModel || migratedModel.includes('gemini') || migratedModel === 'gpt-4o-mini') {
-          migratedModel = 'gpt-4o-mini';
-        }
+        const migratedModel = savedModel.includes('gemini') ? DEFAULT_OPENAI_MODEL : normalizeAiModel(savedModel);
         const loadedOpenAiKey = !isMaskedSecret(saved.aiProvider.openaiApiKey)
           ? String(saved.aiProvider.openaiApiKey).trim()
           : process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== 'MY_OPENAI_API_KEY'
@@ -1121,8 +1125,8 @@ async function hydrateAndSyncFullConfigWithSupabase(): Promise<void> {
           appConfig.aiProvider.provider = ai.provider;
           updated = true;
         }
-        if (ai.model && appConfig.aiProvider.model !== ai.model) {
-          appConfig.aiProvider.model = ai.model;
+        if (ai.model && appConfig.aiProvider.model !== normalizeAiModel(ai.model)) {
+          appConfig.aiProvider.model = normalizeAiModel(ai.model);
           updated = true;
         }
         if (ai.temperature !== undefined && appConfig.aiProvider.temperature !== Number(ai.temperature)) {
@@ -1690,7 +1694,7 @@ async function callOpenAiChat(options: {
   model?: string;
   openaiKey: string;
 }): Promise<{ text: string; modelUsed: string }> {
-  const model = options.model || 'gpt-4o-mini';
+  const model = normalizeAiModel(options.model);
   const isReasoningModel = /^(?:o\d|gpt-5)/i.test(model);
   const openaiUrl = resolveChatCompletionsUrl(
     appConfig.aiProvider?.openaiBaseUrl,
@@ -1817,7 +1821,7 @@ async function generateTextWithConfiguredAI(options: {
               chatMessages: options.chatMessages,
               jsonMode: options.jsonMode,
               temperature: temp,
-              model: 'gpt-4o-mini',
+              model: DEFAULT_OPENAI_MODEL,
               openaiKey,
             });
             if (oaiResult.text.trim()) {
@@ -1835,7 +1839,7 @@ async function generateTextWithConfiguredAI(options: {
           chatMessages: options.chatMessages,
           jsonMode: options.jsonMode,
           temperature: temp,
-          model: providerCfg.model || 'gpt-4o-mini',
+          model: providerCfg.model,
           openaiKey,
         });
         if (oaiResult.text.trim()) {
@@ -1857,7 +1861,7 @@ async function generateTextWithConfiguredAI(options: {
           chatMessages: options.chatMessages,
           jsonMode: options.jsonMode,
           temperature: temp,
-          model: providerCfg.model?.startsWith('gpt') || providerCfg.model?.startsWith('o') ? providerCfg.model : 'gpt-4o-mini',
+          model: providerCfg.model?.startsWith('gpt') || providerCfg.model?.startsWith('o') ? providerCfg.model : DEFAULT_OPENAI_MODEL,
           openaiKey,
         });
         if (oaiResult.text.trim()) {
@@ -9464,9 +9468,9 @@ function buildFiveServiceHealthSnapshot(): ServiceHealthProbe[] {
       ? 'Falta API Key sk-...'
       : lastAiLog
       ? lastAiLog.success
-        ? `Motor ${appConfig.aiProvider?.model || 'gpt-4o-mini'} operativo`
+        ? `Motor ${appConfig.aiProvider?.model || DEFAULT_OPENAI_MODEL} operativo`
         : lastAiLog.error || `HTTP ${lastAiLog.statusCode || 401}`
-      : `Modelo ${appConfig.aiProvider?.model || 'gpt-4o-mini'}`,
+      : `Modelo ${appConfig.aiProvider?.model || DEFAULT_OPENAI_MODEL}`,
   };
 
   // 5. Odoo
@@ -9998,9 +10002,9 @@ app.post('/api/config', requireSessionRole(['super_admin', 'dueno', 'empleado'],
     }
 
     const targetProvider = (aiProvider.provider || appConfig.aiProvider?.provider || 'gemini') as AIProviderType;
-    let targetModel = aiProvider.model || appConfig.aiProvider?.model;
+    let targetModel = aiProvider.model ? normalizeAiModel(aiProvider.model) : appConfig.aiProvider?.model;
     if (!targetModel) {
-      targetModel = targetProvider === 'gemini' ? 'gemini-3.5-flash-lite' : 'gpt-4o-mini';
+      targetModel = targetProvider === 'gemini' ? 'gemini-3.5-flash-lite' : DEFAULT_OPENAI_MODEL;
     }
 
     const nextAi = {
@@ -10156,10 +10160,10 @@ app.post('/api/ai/save-credentials', async (req, res) => {
 
   const cleanModel =
     model && String(model).trim()
-      ? String(model).trim()
+      ? normalizeAiModel(model)
       : targetProvider === 'gemini'
       ? 'gemini-3.5-flash-lite'
-      : 'gpt-4o-mini';
+      : DEFAULT_OPENAI_MODEL;
 
   const existingOpenAiKey = appConfig.aiProvider?.openaiApiKey || '';
   const incomingOpenAiKey = openaiApiKey !== undefined ? String(openaiApiKey).trim() : '';
@@ -10665,10 +10669,10 @@ app.post('/api/ai/test-provider', async (req, res) => {
 
   const cleanModel =
     model && String(model).trim()
-      ? String(model).trim()
+      ? normalizeAiModel(model)
       : targetProvider === 'gemini'
       ? 'gemini-3.5-flash-lite'
-      : 'gpt-4o-mini';
+      : DEFAULT_OPENAI_MODEL;
 
   const existingOpenAiKey = appConfig.aiProvider?.openaiApiKey || '';
   const incomingOpenAiKey = openaiApiKey !== undefined ? String(openaiApiKey).trim() : '';
@@ -14862,7 +14866,7 @@ Mensaje actual del cliente sobre esta cita anterior:
     const historyTurns = isSimpleMsg ? fullHistoryTurns.slice(-4) : fullHistoryTurns;
 
     console.log(
-      `🤖 [Sales Bot Generating Reply (${triggerSource})]: Cliente="${conv.customerName}" | Citando="${hasQuote ? 'SÍ' : 'NO'}" | Motor=OpenAI (${appConfig.aiProvider?.model || 'gpt-4o-mini'}) | Corr=${effCorrelationId}`
+      `🤖 [Sales Bot Generating Reply (${triggerSource})]: Cliente="${conv.customerName}" | Citando="${hasQuote ? 'SÍ' : 'NO'}" | Motor=OpenAI (${appConfig.aiProvider?.model || DEFAULT_OPENAI_MODEL}) | Corr=${effCorrelationId}`
     );
 
     const rdNow = getDominicanTimeContext(getEffectiveCurrentDate(), appConfig.holidayOverrides || []);
@@ -14898,7 +14902,7 @@ ${rdNow.movedHolidayNotice ? `- Aviso de feriado hoy: ${rdNow.movedHolidayNotice
     let aiReply = '';
     let toolsExecuted: string[] = [];
     let providerUsed = 'openai';
-    let modelUsed = appConfig.aiProvider?.model || 'gpt-4o-mini';
+    let modelUsed = appConfig.aiProvider?.model || DEFAULT_OPENAI_MODEL;
 
     renewCrossProcessBotLock(contactKeys, effOwnerId, BOT_LOCK_TTL_MS);
 

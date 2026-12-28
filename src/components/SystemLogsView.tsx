@@ -665,7 +665,7 @@ export const SystemLogsView: React.FC<SystemLogsViewProps> = ({ onRefreshStats }
               </div>
               <p className="mt-1 text-[11px] text-slate-300">
                 {testResult.openai?.ok
-                  ? `Modelo activo: ${testResult.openai.model || 'gpt-4o-mini'}`
+                  ? `Modelo activo: ${testResult.openai.model || 'gpt-4o'}`
                   : `Error: ${testResult.openai?.error || 'Fallo de autenticación'}`}
               </p>
             </div>
